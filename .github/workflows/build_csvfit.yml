@@ -1,0 +1,45 @@
+name: Build CSVFit dataset from Mendeley
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build_csvfit.yml'
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Fetch public source dataset ZIP
+        run: |
+          python - <<'PY'
+          import urllib.request, time, zipfile
+          url = 'https://api.data.mendeley.com/datasets/yghykzm4km/zip/file_downloaded?version=1'
+          for attempt in range(5):
+              try:
+                  req=urllib.request.Request(url,headers={'User-Agent':'SmartFire-EdgeAI/1.0'})
+                  with urllib.request.urlopen(req,timeout=90) as r:
+                      data=r.read()
+                  with open('industrial_hall_original.zip','wb') as f:
+                      f.write(data)
+                  if not zipfile.is_zipfile('industrial_hall_original.zip'):
+                      raise ValueError('Mendeley did not return a ZIP; inspect API availability')
+                  print('Downloaded',len(data),'bytes')
+                  break
+              except Exception as e:
+                  print(f'Attempt {attempt+1}: {e}',flush=True)
+                  if attempt == 4: raise
+                  time.sleep(20)
+          PY
+      - name: Prepare CSV files
+        run: python training/prepare_csvfit.py industrial_hall_original.zip --output datasets
+      - name: Commit generated files to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add datasets/industrial_hall_csvfit_full.csv datasets/industrial_hall_csvfit_4000.csv
+          git diff --cached --quiet || (git commit -m "Add prepared Industrial Hall CSVFit datasets" && git push)
