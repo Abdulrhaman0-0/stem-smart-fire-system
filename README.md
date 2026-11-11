@@ -99,3 +99,4 @@ Press **Ctrl+C** to stop streaming tests. Camera saves a picture to `/tmp/smartf
 Once all hardware tests pass: sensor logging CSV, matching training datasets/feature selection, Random Forest and YOLO, integrated state decision logic (Safe/Warning/Fire/Fault), pump/buzzer simulation with safe external drivers, local dashboard and cloud telemetry, calibration and validation reports.
 
 This project is an educational prototype and not a certified fire detection or suppression system.
+fatmaaa
