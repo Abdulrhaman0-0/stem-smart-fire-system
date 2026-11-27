@@ -1,5 +1,5 @@
-adafruit-blinka>=8,<10
-adafruit-circuitpython-bme280>=2,<4
-adafruit-circuitpython-ads1x15>=2,<4
+adafruit-blinka
+adafruit-circuitpython-dht
+adafruit-circuitpython-ads1x15
 gpiozero>=2,<3
 lgpio>=0.2
