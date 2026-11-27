@@ -1,11 +1,9 @@
-"""GPIO / ADC choices for *diagnostic* tests; BCM pin numbering.
-Do not connect 5 V signals directly to Raspberry Pi GPIO or a 3.3 V ADS1115.
-Review actual wiring BEFORE running a test.
-"""
+# BCM numbering. All GPIO and ADC inputs must stay within 0..3.3 V.
 ADS_ADDRESS = 0x48
-ADS_GAIN = 1           # +/-4.096 V; input still MUST remain in 0..3.3 V
-MQ2_CHANNEL = 0        # ADS A0; 5 V AO must be safely divided
-SHARP_CHANNEL = 1      # ADS A1; buffered/scaled 0..3.3 V only
-FLAME_BCM = 17         # D0 must be limited to 3.3 V
-# Sharp optical LED pulsing is NOT implemented here; needs verified drive circuit
-# and deterministic acquisition, generally a faster ADC than ADS1115.
+ADS_GAIN = 1
+MQ2_CHANNEL = 0
+SHARP_CHANNEL = 1
+DHT_BCM = 4
+FLAME_BCM = 17
+SHARP_LED_BCM = 18
+DIVIDER_RATIO = 0.5  # 10k series + 10k to ground
