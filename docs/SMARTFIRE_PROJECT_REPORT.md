@@ -1,7 +1,7 @@
 # SmartFire
 ## Multi-Modal AI-Based Industrial Fire Detection, Monitoring and Response System
 
-**STEM Grade 12 — Semester 1, 2026/2027 | Living technical report | v0.4 | 29 November 2026**
+**STEM Grade 12 — Semester 1, 2026/2027 | Living technical report | v0.5 | 29 November 2026**
 
 This report documents the intended complete prototype and the current evidence. It is the single working source for the final PDF, poster and portfolio. **Measured** means observed hardware or recorded software results; **Synthetic** means evaluated on simulated data; **Target** means proposed acceptance criterion, not achieved performance; **Pending** means evidence is still required. This educational prototype is not a certified fire detection or suppression system.
 
@@ -233,6 +233,20 @@ With a nominal 1:2 divider, standalone A0 corresponds to an estimated original M
 
 The two DHT-style logs include an initial humidity-only line; no missing temperature value was imputed. Sensor identity, test conditions and paired reference values have not been independently confirmed. The readings demonstrate observed variation between log blocks, not a calibration error or a validated response-time measurement. The 1.80 °C reading is below the synthetic V1 training temperature range (19.93–52.86 °C); do not force it into the training range. The unidentified sequence (3029.19 repeated seven times and 3025.09 once) is retained for traceability but is excluded from sensor calibration and model training until the sensor, unit and measurement method are confirmed. If a cold-condition test was performed, verify the reading with a reference instrument and avoid condensation on electronics.
 
+### 3.1.3 Calibration completion plan and illustrative acceptance points
+
+| Channel | Suggested reference / stimulus | Acceptance criterion (target) | Current evidence |
+|---|---|---|---|
+| Temperature | Reference thermometer at approximately 10, 25 and 40 °C | Absolute error <=1 °C | Readings recorded; paired reference absent |
+| Humidity | Reference hygrometer at approximately 30, 50 and 70% RH | Absolute error <=5 percentage points | Readings recorded; paired reference absent |
+| ADS1115 | Multimeter at ADC input: 0.5, 1.0 and 2.5 V | Absolute relative error <=2% | Stable voltage observed; reference absent |
+| MQ-2 | Approved reference stimulus and clean-air baseline after stabilization | Repeatable relative response; proposed <=10% CV at a stable condition | Baseline measured only |
+| Sharp | Validated optical acquisition and approved reference particle stimulus | Repeatable relative response; proposed <=10% CV at a stable condition | LED-off diagnostic only |
+| Flame DO | Known IR absent/present, repeated 10 trials per condition | All 20 test outputs consistent with verified polarity | Raw zero recorded; polarity unknown |
+| Camera | Known labeled fire/smoke/no-fire images and clips | Precision/recall targets in section 3.4 | Still image capture verified |
+
+Example acceptance bounds (not readings): at a 25 °C reference, acceptable sensor output is 24–26 °C; at 50% RH, 45–55% RH; at a measured 1.00 V ADC reference, 0.98–1.02 V. Compute absolute error = |measured - reference|, percentage error = 100 × absolute error / |reference| (nonzero reference), and coefficient of variation CV = 100 × sample SD / |mean| (nonzero mean). Do not infer sensor accuracy from stability or assign units to the unidentified 3029.19 sequence.
+
 ### 3.2 Final integrated-system results
 
 The following are engineering planning estimates and proposed acceptance targets, not observed system results. The ranges below are conditional on calibrated sensors, a validated vision model, successful integration and a working network; no statistical forecast or confidence interval can yet be derived from the evidence.
@@ -274,6 +288,8 @@ The following are engineering planning estimates and proposed acceptance targets
 
 These are illustrative planning assumptions, not predicted probabilities or experimentally estimated ranges. End-to-end detection from ignition is unknown and may be much slower than the local decision target. The initial ten-sample model warmup is approximately 18–20 s at the configured two-second cadence. Network outages may delay remote delivery indefinitely until connectivity returns. A single-zone prototype identifies its configured zone; it does not locate the fire within that zone.
 
+For a transparent timing budget after a detectable input change and completed warmup, a two-second acquisition cycle implies 0–2 s phase wait; a provisional two-cycle confirmation adds about 2 s, plus <=0.1 s inference and local output overhead. A nominal 4 s target is plausible as a planning assumption, not a measured result. Actual sensor dynamics and fusion delays can be longer. A suggested demo identifier is SF-001 / Zone 01; it identifies the monitored area only.
+
 Illustrative acceptance matrix for 100 balanced trials: TN=47, FP=3, FN=2, TP=48. This corresponds to 95% accuracy, 96% recall and 6% FPR; it is a target example, not test data. Log independent trials rather than treating correlated frames or sensor samples as independent incidents. Report decision latency separately from physical sensor response and network delivery.
 
 ### 3.3 Sensor AI V1 — synthetic evaluation
@@ -289,7 +305,7 @@ Source: team-generated synthetic CSV, SmartFire AI V1 training package (metrics.
 | ROC AUC | 100% | 99.80% | 99.46% |
 | FPR | 0.07% | 4.07% | 8.90% |
 
-*Training figures were previously reported from a repeated training run; the saved V1 metrics.json directly records validation and testing, not training. Export the training metrics into the final evidence file before submission.
+*Training figures were independently recalculated on the original training split using the saved V1 model (scikit-learn 1.8.0). Training confusion counts: TN=5855, FP=4, FN=0, TP=3986. Validation and testing are verified against metrics.json. These are synthetic results, not physical-system performance.
 
 Held-out fire-threshold confusion matrix (actual rows, predicted columns):
 
@@ -328,7 +344,7 @@ Proposed core measurable requirements: accuracy >=95%, local response <=5 s afte
 - [ ] Retrain/validate Sensor AI using independent physical measurements; archive training report and model version.
 - [ ] Select YOLO nano checkpoint, dataset split and export format; train and benchmark.
 - [x] Confirm single-zone prototype; no factory map required.
-- [ ] Assign final device ID and zone label.
+- [ ] Confirm proposed device ID SF-001 and zone label Zone 01.
 - [x] Confirm English public read-only website by link; readings, graphs and alerts only.
 - [x] Confirm Telegram notifications on Warning, Fire and return to Normal.
 - [x] Confirm YOLO detects Fire and Smoke.
@@ -360,3 +376,4 @@ Proposed core measurable requirements: accuracy >=95%, local response <=5 s afte
 | 0.2 | 2026-11-29 | Approved fire/smoke vision scope, single-zone prototype, English public read-only dashboard, readings/graphs/alerts, and Telegram notifications on Warning, Fire and recovery. |
 | 0.3 | 2026-11-29 | Added measured baseline statistics and preliminary video evidence, documented input-domain mismatch, generalized YOLO methodology and added integrated-system planning estimates. |
 | 0.4 | 2026-11-29 | Added additional temperature/humidity observations and unidentified numerical log; flagged out-of-training-range cold reading and pending reference measurements. |
+| 0.5 | 2026-11-29 | Added calibration acceptance points, reference methods and timing budget; verified training metrics from the saved model; prepared PDF report edition. |
