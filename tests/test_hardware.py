@@ -10,7 +10,7 @@ def adc():
     dev = ADS.ADS1115(board.I2C(), address=config.ADS_ADDRESS)
     dev.gain = config.ADS_GAIN
     dev.data_rate = 860
-    return AnalogIn(dev, ADS.P0), AnalogIn(dev, ADS.P1)
+    return AnalogIn(dev, 0), AnalogIn(dev, 1)
 
 def dht():
     import board
