@@ -21,7 +21,7 @@ Divider: sensor AO -- 10k -- ADC node -- 10k -- GND. Nominal 5 V becomes 2.5 V. 
 Sharp full optical circuit requires 150 ohm from 5 V to V-LED, 220 uF capacitor between V-LED (+) and LED-GND (-), NPN collector to LED pin 3, emitter to GND, base via 1k from driver; verify transistor pinout. ADS1115 at 860 SPS cannot capture the specified 280 us sample directly. The current code intentionally leaves LED off and reports electrical voltage only, not a functional optical measurement. A validated timed acquisition method is still pending.
 
 ## Setup
-Install Raspberry Pi OS 64-bit. Clone this private repository using authorized GitHub credentials or SSH.
+Install Raspberry Pi OS 64-bit. Clone the repository (public read access; push requires authorization).
 ```bash
 git clone https://github.com/Abdulrhaman0-0/stem-smart-fire-system.git
 cd stem-smart-fire-system
@@ -45,3 +45,21 @@ Run separately; Ctrl+C stops streaming. Camera uses /dev/video0 (USB webcam). Sh
 
 ## Next phases
 Validate readings, solve Sharp acquisition, log synchronized data, train/evaluate sensor AI and YOLO, then implement dashboard and safe demonstration actuators. See datasets/README.md for preliminary research data limitations. This educational prototype is not a certified fire detection or suppression device.
+
+## Sharp LED-on experimental test (optional)
+The original `sharp` and `all` commands remain unchanged and require the LED driver disconnected or held OFF. The new independent test uses hardware PWM on Pi 5 GPIO18 (physical pin 12), RP1 PWM0 channel 2, with 100 Hz / 320 us nominal pulses. It runs for approximately 30 seconds and disables PWM on normal exit or Ctrl+C/SIGTERM. Never run two tests that use this output concurrently.
+
+Before powering the circuit: verify the 150 ohm resistor, 220 uF capacitor polarity, NPN pinout, 1k base resistor, an additional 10k base-to-ground pull-down, common ground and the A1 voltage divider. Do not use this test without the LED circuit completed. Disconnect the LED driver while configuring PWM and verify the pin waveform with suitable equipment before connecting the sensor.
+
+Add `dtoverlay=pwm,pin=18,func=2` once under the applicable [all] section in /boot/firmware/config.txt (check for conflicting overlays first), then reboot. On Pi 5, verify `pinctrl get 18` reports PWM0_CHAN2. The script detects the RP1 PWM0 controller by its device address and refuses to use an already exported channel.
+
+```bash
+cd ~/stem-smart-fire-system
+git pull origin main
+source .venv/bin/activate
+python -m tests.test_hardware sharp
+# Ctrl+C; complete and verify the LED circuit before the next command.
+sudo .venv/bin/python -m tests.test_sharp_led --confirm-wiring
+```
+
+The new test compares LED-off baseline against asynchronous pulse-averaged ADS1115 voltage statistics (mean/min/max). ADS1115 cannot reliably sample at the datasheet's 280 us point. This is a response experiment only, not PM concentration or proof of accurate dust measurement. Physical Pi testing is pending. No pump/buzzer output is driven.
