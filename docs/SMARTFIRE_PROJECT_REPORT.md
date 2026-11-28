@@ -1,7 +1,7 @@
 # SmartFire
 ## Multi-Modal AI-Based Industrial Fire Detection, Monitoring and Response System
 
-**STEM Grade 12 — Semester 1, 2026/2027 | Living technical report | v0.3 | 29 November 2026**
+**STEM Grade 12 — Semester 1, 2026/2027 | Living technical report | v0.4 | 29 November 2026**
 
 This report documents the intended complete prototype and the current evidence. It is the single working source for the final PDF, poster and portfolio. **Measured** means observed hardware or recorded software results; **Synthetic** means evaluated on simulated data; **Target** means proposed acceptance criterion, not achieved performance; **Pending** means evidence is still required. This educational prototype is not a certified fire detection or suppression system.
 
@@ -221,6 +221,18 @@ With a nominal 1:2 divider, standalone A0 corresponds to an estimated original M
 
 **Preliminary video evidence:** Four team videos (733329.mp4, 733328.mp4, 733326.mp4 and 733327.mp4) show bench hardware, a breadboard, Arduino Uno development setup and laptop/serial-output screens; a handheld probe thermometer is visible in 733329.mp4. These support the existence of preliminary sensor experiments only. No reliable paired reference values, synchronized stimulus timestamps, or integrated Pi performance metrics are established by these videos. Arduino was used in preliminary component testing, not the final capstone prototype. Keep the original videos privately with the team's evidence archive.
 
+### 3.1.2 Additional temperature/humidity response observations — 29 November 2026, 01:00
+
+| Log block | Channel | Samples | Min | Max | Mean | Unit |
+|---|---|---:|---:|---:|---:|---|
+| A | Temperature | 2 | 28.40 | 28.40 | 28.40 | °C |
+| A | Humidity | 3 | 39.10 | 39.30 | 39.20 | % RH |
+| B | Temperature | 2 | 1.80 | 1.80 | 1.80 | °C |
+| B | Humidity | 3 | 13.10 | 13.70 | 13.50 | % RH |
+| Unidentified log | Unknown channel | 8 | 3025.09 | 3029.19 | 3028.68 | Unknown |
+
+The two DHT-style logs include an initial humidity-only line; no missing temperature value was imputed. Sensor identity, test conditions and paired reference values have not been independently confirmed. The readings demonstrate observed variation between log blocks, not a calibration error or a validated response-time measurement. The 1.80 °C reading is below the synthetic V1 training temperature range (19.93–52.86 °C); do not force it into the training range. The unidentified sequence (3029.19 repeated seven times and 3025.09 once) is retained for traceability but is excluded from sensor calibration and model training until the sensor, unit and measurement method are confirmed. If a cold-condition test was performed, verify the reading with a reference instrument and avoid condensation on electronics.
+
 ### 3.2 Final integrated-system results
 
 The following are engineering planning estimates and proposed acceptance targets, not observed system results. The ranges below are conditional on calibrated sensors, a validated vision model, successful integration and a working network; no statistical forecast or confidence interval can yet be derived from the evidence.
@@ -347,3 +359,4 @@ Proposed core measurable requirements: accuracy >=95%, local response <=5 s afte
 | 0.1 | 2026-11-29 | Initial living report: full architecture, test plan, scientific analysis, observed results, synthetic V1 metrics, targets and pending work; YOLO and Firebase selected. |
 | 0.2 | 2026-11-29 | Approved fire/smoke vision scope, single-zone prototype, English public read-only dashboard, readings/graphs/alerts, and Telegram notifications on Warning, Fire and recovery. |
 | 0.3 | 2026-11-29 | Added measured baseline statistics and preliminary video evidence, documented input-domain mismatch, generalized YOLO methodology and added integrated-system planning estimates. |
+| 0.4 | 2026-11-29 | Added additional temperature/humidity observations and unidentified numerical log; flagged out-of-training-range cold reading and pending reference measurements. |
