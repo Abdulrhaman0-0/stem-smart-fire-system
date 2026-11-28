@@ -1,15 +1,27 @@
 # SmartFire
 ## Multi-Modal AI-Based Industrial Fire Detection, Monitoring and Response System
 
-**STEM Grade 12 — Semester 1, 2026/2027 | Living technical report | v0.1 | 29 November 2026**
+**STEM Grade 12 — Semester 1, 2026/2027 | Living technical report | v0.2 | 29 November 2026**
 
 This report documents the intended complete prototype and the current evidence. It is the single working source for the final PDF, poster and portfolio. **Measured** means observed hardware or recorded software results; **Synthetic** means evaluated on simulated data; **Target** means proposed acceptance criterion, not achieved performance; **Pending** means evidence is still required. This educational prototype is not a certified fire detection or suppression system.
+
+## Approved design scope
+
+| Decision | Approved choice |
+|---|---|
+| Vision detection | Fire and Smoke |
+| Prototype coverage | One factory zone |
+| Dashboard content | Sensor readings, graphs and alerts |
+| Remote notifications | Telegram: Warning, Fire and return to Normal |
+| Website access | Public read-only by link, no visitor login |
+| Website and report language | English |
+| Cloud and vision technologies | Firebase Realtime Database and YOLO |
 
 ## 1. Method
 
 ### 1.1 Software architecture
 
-The system collects environmental measurements, processes them locally with machine learning, and combines the sensor assessment with visual fire/smoke detection. The local response remains independent of internet availability. Firebase Realtime Database is the selected cloud service, and YOLO is the selected vision model family. The website displays live status, history and monitored zones; Telegram delivers remote alerts.
+The system collects environmental measurements, processes them locally with machine learning, and combines the sensor assessment with visual fire/smoke detection. The local response remains independent of internet availability. Firebase Realtime Database is the selected cloud service, and YOLO is the selected vision model family. The prototype monitors a single factory zone. The English-language website displays live sensor readings, historical graphs and alerts, with no camera stream or factory map in the initial scope. Anyone with the website link can view the demonstration dashboard without signing in. Telegram delivers remote notifications on entry into Warning, entry into Fire, and recovery to Normal.
 
 ```mermaid
 flowchart TD
@@ -23,7 +35,7 @@ flowchart TD
   A --> R["Manually enabled pump demonstration"]
   A --> B["Local event log and upload queue"]
   B --> D["Firebase Realtime Database"]
-  D --> W["Web dashboard and factory zone map"]
+  D --> W["Public read-only web dashboard"]
   A --> T["Telegram Bot API"]
 ```
 
@@ -36,13 +48,13 @@ flowchart TD
 | Vision | YOLO nano variant + OpenCV; exact checkpoint and export backend pending benchmark |
 | Vision data | D-Fire proposed; verify license, annotations and split before training |
 | Cloud | Firebase Realtime Database (adopted) |
-| Website | Firebase-connected HTML/CSS/JavaScript, Chart.js proposed; authenticated access |
-| Notifications | Telegram Bot API |
+| Website | Firebase-connected HTML/CSS/JavaScript, Chart.js proposed; English; public read-only access by link |
+| Notifications | Telegram Bot API; Warning, Fire and recovery-to-Normal transitions |
 | Communications | Wi-Fi and HTTPS |
 | Offline operation | Local decisions and queued telemetry; retries without blocking sensor loop |
 | Logging | Timestamped local CSV / event records |
 
-Sensor updates: nominal two seconds. Camera processing runs independently, with freshness checks on the last result. Cloud uploads and Telegram notifications run asynchronously to the decision loop. Internet loss must not disable local warnings. Secrets must be kept outside the public repository; authenticated Firebase rules restrict device writes and dashboard reads. Telegram recipients must be authorized.
+Sensor updates: nominal two seconds. Camera processing runs independently, with freshness checks on the last result. Cloud uploads and Telegram notifications run asynchronously to the decision loop. Internet loss must not disable local warnings. Secrets must be kept outside the public repository. Public reads are limited to a dedicated, sanitized demonstration telemetry and event branch; device writes require authentication, and all other database paths are denied by default. The public dashboard cannot control the prototype. Do not publish private images, precise addresses, personal information or credentials. Telegram recipients must be authorized.
 
 ### 1.2 Hardware architecture
 
@@ -97,9 +109,9 @@ All grounds are common when required by signal interfaces; do not parallel indep
 | T14 | Local alarm | Verify LEDs and buzzer on each state |
 | T15 | Pump demo | Water-only supervised demo, manual enable, limited duration and stop |
 | T16 | Firebase | Read/write telemetry; verify timestamp, freshness and authorization |
-| T17 | Website | Live readings, graphs, event history and zone map |
-| T18 | Telegram | Verify alert contents, delivery and duplicate suppression |
-| T19 | Location | Check each configured device-to-zone mapping |
+| T17 | Website | Live readings, historical graphs and alert history; English; verify public read-only access and rejected anonymous writes |
+| T18 | Telegram | Verify Warning, Fire and recovery-to-Normal messages, delivery and duplicate suppression |
+| T19 | Zone identity | Check the single configured prototype zone is shown consistently in telemetry and alerts |
 | T20 | Network outage | Local processing continues; stale remote display clearly marked |
 | T21 | Reconnect | Queue retries and deduplication; no loss or duplicate events |
 | T22 | Endurance | Proposed 8-hour operation with faults/restarts logged |
@@ -119,12 +131,12 @@ YOLO detects fire and smoke in camera frames and produces class, confidence and 
 
 | State | Proposed local behavior |
 |---|---|
-| NORMAL | Green LED; no alarm |
+| NORMAL | Green LED; no alarm; send recovery notification when returning from Warning or Fire |
 | WARNING | Yellow LED; intermittent buzzer; event notification |
 | FIRE | Red LED and buzzer; notify; pump demonstration only if manually enabled and interlocked |
 | FAULT / WARMUP | Explicit diagnostic status; no unsupported normal/safe claim; no automatic pump activation |
 
-Firebase stores telemetry (device ID, timestamp, zone ID, temperature, humidity, gas voltage, dust voltage, flame state, model scores, final decision, sensor health) and events. Suggested paths: /devices/{device_id}/latest, /readings/{device_id}/{reading_id}, /events/{event_id}, /zones/{zone_id}. The site presents live values, trends, latest frame if appropriate, event history, device online/stale indicator and a factory zone map. Fixed devices are mapped to preconfigured zones; no GPS or exact fire coordinates are assumed. Telegram alerts carry event ID, state, zone, timestamp, sensor summary and dashboard link; optional image snapshot requires privacy review. Notify on state transitions with deduplication and retry logic.
+Firebase stores telemetry (device ID, timestamp, zone ID, temperature, humidity, gas voltage, dust voltage, flame state, model scores, final decision, sensor health) and events. Proposed public read-only paths: /public/devices/{device_id}/latest, /public/readings/{device_id}/{reading_id}, /public/events/{event_id}. Private operational records remain outside the public branch. The English website presents live readings, historical graphs, alert history and device online/stale status. It excludes live camera footage and factory maps in the current scope. A single fixed zone identifies the prototype; no GPS or precise fire coordinates are assumed. Telegram alerts carry event ID, state, zone, timestamp, sensor summary and dashboard link. Send once on entering Warning or Fire and on a confirmed return to Normal from either warning state; initial boot, fault, and warmup are not recovery events. Deduplicate and retry notifications without blocking local decisions.
 
 ### 2.2 Negative results and 2.3 corrective actions
 
@@ -206,7 +218,7 @@ The following are design targets, not observed system results.
 | Cloud upload success | >=98% | Pending |
 | Telegram delivery latency after local decision | <=10 s | Pending |
 | Telegram delivery success | >=95% | Pending |
-| Configured zone mapping | 100% correct | Pending |
+| Single-zone identity | 100% correct | Pending |
 | Continuous operation | 8 h | Pending |
 | Offline local processing | Functional | Pending integration |
 
@@ -266,10 +278,14 @@ Proposed core measurable requirements: accuracy >=95%, local response <=5 s afte
 - [ ] Decide final Sharp acquisition method after optical test.
 - [ ] Retrain/validate Sensor AI using independent physical measurements; archive training report and model version.
 - [ ] Select YOLO nano checkpoint, dataset split and export format; train and benchmark.
-- [ ] Confirm monitored factory zones, device IDs and how the map should be displayed.
-- [ ] Choose website access policy and Telegram recipients (no credentials in public repo).
+- [x] Confirm single-zone prototype; no factory map required.
+- [ ] Assign final device ID and zone label.
+- [x] Confirm English public read-only website by link; readings, graphs and alerts only.
+- [x] Confirm Telegram notifications on Warning, Fire and return to Normal.
+- [x] Confirm YOLO detects Fire and Smoke.
+- [ ] Configure authorized Telegram recipient chat(s) privately (no credentials in public repo).
 - [ ] Finalize LED/buzzer/relay pins, power budget and supervised pump-demo interlock.
-- [ ] Configure Firebase authenticated database and offline upload queue.
+- [ ] Configure Firebase restricted public read-only telemetry, authenticated writes and offline upload queue.
 - [ ] Implement dashboard, Telegram alerts and fusion; validate all test cases.
 - [ ] Fill calibration records and final measured results; export figures and evidence.
 - [ ] Review final report and export PDF.
@@ -290,3 +306,4 @@ Proposed core measurable requirements: accuracy >=95%, local response <=5 s afte
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-11-29 | Initial living report: full architecture, test plan, scientific analysis, observed results, synthetic V1 metrics, targets and pending work; YOLO and Firebase selected. |
+| 0.2 | 2026-11-29 | Approved fire/smoke vision scope, single-zone prototype, English public read-only dashboard, readings/graphs/alerts, and Telegram notifications on Warning, Fire and recovery. |
