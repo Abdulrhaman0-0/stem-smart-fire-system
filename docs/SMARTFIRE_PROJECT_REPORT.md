@@ -1,7 +1,7 @@
 # SmartFire
 ## Multi-Modal AI-Based Industrial Fire Detection, Monitoring and Response System
 
-**STEM Grade 12 — Semester 1, 2026/2027 | Living technical report | v0.2 | 29 November 2026**
+**STEM Grade 12 — Semester 1, 2026/2027 | Living technical report | v0.3 | 29 November 2026**
 
 This report documents the intended complete prototype and the current evidence. It is the single working source for the final PDF, poster and portfolio. **Measured** means observed hardware or recorded software results; **Synthetic** means evaluated on simulated data; **Target** means proposed acceptance criterion, not achieved performance; **Pending** means evidence is still required. This educational prototype is not a certified fire detection or suppression system.
 
@@ -45,8 +45,8 @@ flowchart TD
 | Language | Python |
 | Sensor ML | scikit-learn HistGradientBoostingClassifier |
 | Features | NumPy/Pandas; five raw inputs, 17 model features |
-| Vision | YOLO nano variant + OpenCV; exact checkpoint and export backend pending benchmark |
-| Vision data | D-Fire proposed; verify license, annotations and split before training |
+| Vision | YOLO object detection + OpenCV; lightweight model suitable for edge deployment, exact variant not fixed |
+| Vision data | D-Fire or equivalent labeled fire/smoke imagery; verify dataset license, annotations and independent split |
 | Cloud | Firebase Realtime Database (adopted) |
 | Website | Firebase-connected HTML/CSS/JavaScript, Chart.js proposed; English; public read-only access by link |
 | Notifications | Telegram Bot API; Warning, Fire and recovery-to-Normal transitions |
@@ -200,9 +200,30 @@ These initial observations are not calibration certificates. Reference measureme
 
 Calibration record to complete: sensor, reference instrument, test condition, reference value, measured value, signed error, absolute error, repeats, mean, standard deviation, date and evidence. Gas and particle voltages must not be presented as calibrated ppm or PM2.5 without a reference method.
 
+### 3.1.1 Additional measured baseline diagnostics — 29 November 2026
+
+The team supplied three blocks of Raspberry Pi console logs. Summary statistics below are calculated from the supplied rounded samples; standard deviation is the sample standard deviation (n−1). The blocks are distinct runs; their conditions and timestamps per sample are not known, so do not pool them or infer response time.
+
+| Run / channel | n | Minimum | Maximum | Mean | Sample SD | Unit |
+|---|---:|---:|---:|---:|---:|---|
+| Standalone Sharp, LED OFF, ADC | 43 | 0.058 | 0.072 | 0.06347 | 0.00378 | V |
+| Standalone ADC A0 (MQ-2 channel) | 33 | 0.147 | 0.150 | 0.14806 | 0.00079 | V |
+| Standalone ADC A1 (Sharp channel) | 33 | 0.068 | 0.087 | 0.07809 | 0.00528 | V |
+| Combined test MQ-2 ADC | 4 | 0.193 | 0.197 | 0.19500 | 0.00183 | V |
+| Combined test Sharp, LED OFF ADC | 4 | 0.116 | 0.135 | 0.12350 | 0.00810 | V |
+| Combined temperature | 4 | 29.0 | 29.1 | 29.075 | 0.050 | °C |
+| Combined humidity | 4 | 38.2 | 38.3 | 38.275 | 0.050 | % RH |
+| Combined raw flame DO | 4 | 0 | 0 | 0 | 0 | binary |
+
+With a nominal 1:2 divider, standalone A0 corresponds to an estimated original MQ-2 output of 0.294–0.300 V (mean 0.29612 V); the combined run reported 0.386–0.394 V (mean approximately 0.390 V). The difference between runs is evidence that the normal baseline may vary; neither run defines a full operating range. Standalone A0 peak-to-peak variation was 3 mV, compared with 19 mV on A1. Standalone Sharp LED-off variation was 14 mV peak-to-peak. These quantify short-run stability, not accuracy or calibration error.
+
+**Model compatibility:** V1 synthetic inputs span MQ-2 0.360–2.852 V and Sharp 0.316–2.670 V. If those features use original sensor voltage, the estimated standalone MQ-2 baseline is below the training range. The LED-off Sharp readings also cannot be used as a valid dust feature, even after multiplying by two. Do not clamp or invent values to force them into the model. Record real LED-on response and verify flame polarity; update acquisition, feature ranges and model training as appropriate. A fault or out-of-distribution reading must be flagged explicitly. If reliable Sharp measurements remain unavailable, evaluate and document a separately trained model without Sharp; never silently replace the feature with zero.
+
+**Preliminary video evidence:** Four team videos (733329.mp4, 733328.mp4, 733326.mp4 and 733327.mp4) show bench hardware, a breadboard, Arduino Uno development setup and laptop/serial-output screens; a handheld probe thermometer is visible in 733329.mp4. These support the existence of preliminary sensor experiments only. No reliable paired reference values, synchronized stimulus timestamps, or integrated Pi performance metrics are established by these videos. Arduino was used in preliminary component testing, not the final capstone prototype. Keep the original videos privately with the team's evidence archive.
+
 ### 3.2 Final integrated-system results
 
-The following are design targets, not observed system results.
+The following are engineering planning estimates and proposed acceptance targets, not observed system results. The ranges below are conditional on calibrated sensors, a validated vision model, successful integration and a working network; no statistical forecast or confidence interval can yet be derived from the evidence.
 
 | Metric | Target | Actual |
 |---|---:|---|
@@ -221,6 +242,25 @@ The following are design targets, not observed system results.
 | Single-zone identity | 100% correct | Pending |
 | Continuous operation | 8 h | Pending |
 | Offline local processing | Functional | Pending integration |
+
+**Expected performance (planning scenario):**
+
+| Metric | Expected / planning range | Nominal planning value |
+|---|---:|---:|
+| Integrated binary accuracy | 90–95% | 95% design goal |
+| Fire recall | 90–98% | 96% design goal |
+| False positive rate | 5–10% | 6% design goal |
+| Mean local decision response after detectable stimulus, warmed-up system | 3–5 s | 4 s |
+| Sensor update interval | 2 s configured | 2 s |
+| Sensor inference | 10–100 ms budget | 50 ms |
+| Camera processing | 2–5 FPS planning range, benchmark required | 2 FPS minimum target |
+| Dashboard update | 2–5 s | 3 s |
+| Cloud upload delay after decision | 1–3 s with working internet | 2 s |
+| Telegram delivery delay after decision | 2–10 s with working internet | 5 s |
+| Cloud upload success | 95–99% | 98% target |
+| Telegram delivery success | 95–99% | 95% target |
+
+These are illustrative planning assumptions, not predicted probabilities or experimentally estimated ranges. End-to-end detection from ignition is unknown and may be much slower than the local decision target. The initial ten-sample model warmup is approximately 18–20 s at the configured two-second cadence. Network outages may delay remote delivery indefinitely until connectivity returns. A single-zone prototype identifies its configured zone; it does not locate the fire within that zone.
 
 Illustrative acceptance matrix for 100 balanced trials: TN=47, FP=3, FN=2, TP=48. This corresponds to 95% accuracy, 96% recall and 6% FPR; it is a target example, not test data. Log independent trials rather than treating correlated frames or sensor samples as independent incidents. Report decision latency separately from physical sensor response and network delivery.
 
@@ -248,25 +288,21 @@ Held-out fire-threshold confusion matrix (actual rows, predicted columns):
 
 At the lower warning-or-fire threshold, held-out binary recall is 98.74% and FPR 11.70%. These results are for generated labeled samples, not real fires or a three-class system. The real sensor voltage convention and Sharp acquisition are still unresolved. A preliminary public Industrial Hall dataset experiment and CSVFit comparison were performed separately; do not mix their scores with V1.
 
-### 3.4 YOLO vision model — adopted design, results pending
+### 3.4 YOLO vision model — general methodology and expected performance
 
-| Setting | Design |
-|---|---|
-| Model | Lightweight YOLO nano; exact version pending |
-| Dataset | D-Fire candidate; fire and smoke classes; verify class IDs and license |
-| Input | 640 × 640 initial setting, reduce if needed after benchmarking |
-| Training | 50–100 epochs as starting plan; early stopping and independent split |
-| Deployment | Raspberry Pi 5, local inference; benchmark optimized export |
+YOLO (You Only Look Once) is a deep-learning object detection approach that processes camera frames and predicts bounding boxes, object classes and confidence scores. SmartFire will use a lightweight YOLO implementation to identify two visual categories: **Fire and Smoke**. The exact YOLO generation, checkpoint, input size and training settings remain open and will be chosen based on measured Raspberry Pi 5 performance.
 
-| Metric | Target | Actual |
+A labeled fire/smoke image dataset (D-Fire is a candidate) will provide training examples, with separate validation and testing data and negative images. Preprocessing, augmentation, training and validation will be followed by deployment on the Raspberry Pi. The camera results complement sensor AI in the local fusion engine; no live camera stream is required on the public website.
+
+| Evaluation metric | Proposed target | Evidence |
 |---|---:|---|
 | Precision | >=85% | Pending |
 | Recall | >=85% | Pending |
 | mAP@0.50 | >=85% | Pending |
 | mAP@0.50:0.95 | >=55% | Pending |
-| Processing time | <=500 ms/frame | Pending |
+| Processing speed | >=2 FPS | Pending |
 
-Do not report mAP as classification accuracy. Report train/validation loss curves, class-level precision/recall, confusion matrix and held-out image/video performance. Compare Sensor AI, YOLO, and fused decisions on the same scenario trials before claiming improvement.
+These targets are not training results. Report training/validation loss curves, class-specific metrics and independent image/video evaluation after training. mAP is not classification accuracy. No specific YOLO version or achieved score is claimed. Compare sensor-only, vision-only and integrated decisions using identical labeled scenarios before claiming improved performance.
 
 ## 4. Design requirements and traceability
 
@@ -274,7 +310,8 @@ Proposed core measurable requirements: accuracy >=95%, local response <=5 s afte
 
 ## 5. Open decisions / evidence checklist
 
-- [ ] Record MQ-2 and LED-on Sharp voltage ranges and their divider convention; confirm flame polarity.
+- [x] Record preliminary MQ-2, ADC and Sharp LED-off baseline statistics from supplied console logs.
+- [ ] Record full MQ-2 and LED-on Sharp response ranges and their divider convention; confirm flame polarity.
 - [ ] Decide final Sharp acquisition method after optical test.
 - [ ] Retrain/validate Sensor AI using independent physical measurements; archive training report and model version.
 - [ ] Select YOLO nano checkpoint, dataset split and export format; train and benchmark.
@@ -299,6 +336,8 @@ Proposed core measurable requirements: accuracy >=95%, local response <=5 s afte
 - D-Fire candidate: https://github.com/gaia-solutions-on-demand/DFireDataset
 - Firebase documentation: https://firebase.google.com/docs/database
 - Telegram Bot API: https://core.telegram.org/bots/api
+- Team console logs supplied 29 November 2026: 43 standalone Sharp readings, 33 paired ADC readings, 4 combined readings; statistics in section 3.1.1.
+- Four team bench-test videos, supplied 29 November 2026; retain privately as preliminary development evidence, not final performance validation.
 - Capstone brief: Grade 12 Semester 1 2026/2027, supplied project PDF.
 
 ## 7. Revision history
@@ -307,3 +346,4 @@ Proposed core measurable requirements: accuracy >=95%, local response <=5 s afte
 |---|---|---|
 | 0.1 | 2026-11-29 | Initial living report: full architecture, test plan, scientific analysis, observed results, synthetic V1 metrics, targets and pending work; YOLO and Firebase selected. |
 | 0.2 | 2026-11-29 | Approved fire/smoke vision scope, single-zone prototype, English public read-only dashboard, readings/graphs/alerts, and Telegram notifications on Warning, Fire and recovery. |
+| 0.3 | 2026-11-29 | Added measured baseline statistics and preliminary video evidence, documented input-domain mismatch, generalized YOLO methodology and added integrated-system planning estimates. |
