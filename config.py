@@ -7,3 +7,11 @@ DHT_BCM = 4
 FLAME_BCM = 17
 SHARP_LED_BCM = 18
 DIVIDER_RATIO = 0.5  # 10k series + 10k to ground
+
+# Actuator GPIOs (BCM); polarity of modules must be verified on hardware.
+GREEN_LED_BCM = 22
+YELLOW_LED_BCM = 23
+RED_LED_BCM = 24
+BUZZER_BCM = 25
+RELAY_BCM = 27
+FLAME_ACTIVE_HIGH = True  # confirmed by team during functional test
