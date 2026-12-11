@@ -82,3 +82,17 @@ CSV files are written to `data/sensors_<episode_id>.csv` (ignored by Git). Each 
 ### Reserved actuator pins (test later)
 
 BCM22 green (physical 15), BCM23 yellow (16), BCM24 red (18), BCM25 buzzer (22), BCM27 relay (13). Each LED uses its own 330 ohm series resistor. Verify module supply voltage, trigger polarity, GPIO current and inactive bias. The isolated test is `python -m tests.test_actuators leds`; buzzer/relay require explicit polarity, and the relay must have its load disconnected. Do not connect or automate a pump until separate safe demonstration testing is complete.
+
+## Phase 3: original sensor AI v1 (experimental)
+
+Transfer the original team package `smartfire_ai_v1.zip` to the Pi and extract its `ai/` directory and `requirements-ai.txt` into the repository root (do not overwrite other project files). The adapter verifies the exact original model SHA-256 before loading. Install the supplied pinned requirements in the existing venv. The model artifact is not stored in this Git repository.
+
+```bash
+python -m pip install -r requirements-ai.txt
+# Existing CSV, offline:
+python sensor_ai.py data/sensors_EXAMPLE.csv --experimental-dust-proxy
+# Live (PWM overlay restored, driver verified, no actuator):
+sudo .venv/bin/python collect_sensors.py --confirm-wiring --duration 60 --condition normal_air --sensor-ai --experimental-dust-proxy
+```
+
+The experimental opt-in maps Sharp estimated AO peak to the original dust voltage feature; this is an unvalidated proxy, not a calibrated equivalent. MQ-2 is passed as estimated AO, flame as verified active-HIGH flag. No clipping, fabricated values, or changes to the original model thresholds/features. Out-of-domain readings or irregular sample intervals reset the original predictor as implemented in its package. Each CSV AI result has `sensor_ai_input_validated=False`; no downstream logic may treat the candidate as verified safety status. Without the explicit proxy option, the adapter reports FAULT instead of supplying incompatible dust inputs. Risk scores are uncalibrated classifier outputs. Original synthetic examples passed in the build environment; Pi integration and physical detection accuracy remain untested.
