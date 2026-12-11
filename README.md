@@ -63,3 +63,22 @@ sudo .venv/bin/python -m tests.test_sharp_led --confirm-wiring
 ```
 
 The new test compares LED-off baseline against asynchronous pulse-averaged ADS1115 voltage statistics (mean/min/max). ADS1115 cannot reliably sample at the datasheet's 280 us point. This is a response experiment only, not PM concentration or proof of accurate dust measurement. Physical Pi testing is pending. No pump/buzzer output is driven.
+
+## Phase 2: combined sensor acquisition (outputs deferred)
+
+Team-reported preliminary functional tests covered I2C, ADS1115, DHT22, MQ-2, camera, Sharp optical response and flame (active HIGH). Calibration, synchronized acquisition validation and integrated AI performance remain unverified. The new collector uses a nominal 2.1-second cycle to allow DHT22's minimum two-second sampling interval, and records sequential sensor readings with acquisition duration and per-sensor errors. The Sharp mean/min/peak are asynchronous ADC statistics, not calibrated particulate measurements or interchangeable with the synthetic model's dust voltage.
+
+Run only after verifying the Sharp driver and waveform as described above. Reboot if GPIO18 was returned to ordinary output LOW by the previous test. No actuator is initialized by this collector.
+
+```bash
+cd ~/stem-smart-fire-system
+git pull origin main
+source .venv/bin/activate
+sudo .venv/bin/python collect_sensors.py --confirm-wiring --duration 60 --condition normal_air
+```
+
+CSV files are written to `data/sensors_<episode_id>.csv` (ignored by Git). Each run receives an episode ID. The condition is an operator note, not a validated fire label. Missing readings remain blank. Use Ctrl+C for longer recordings; `--duration 0` runs until stopped. PWM is disabled and GPIO18 driven low during ordinary cleanup; reboot before the next run if the mux is no longer PWM0_CHAN2.
+
+### Reserved actuator pins (test later)
+
+BCM22 green (physical 15), BCM23 yellow (16), BCM24 red (18), BCM25 buzzer (22), BCM27 relay (13). Each LED uses its own 330 ohm series resistor. Verify module supply voltage, trigger polarity, GPIO current and inactive bias. The isolated test is `python -m tests.test_actuators leds`; buzzer/relay require explicit polarity, and the relay must have its load disconnected. Do not connect or automate a pump until separate safe demonstration testing is complete.
