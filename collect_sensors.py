@@ -131,7 +131,18 @@ def main():
     p.add_argument("--condition", default="unlabeled",
                    help="Operator note only, not a ground-truth fire label")
     p.add_argument("--output", type=Path, default=Path("data"))
+    p.add_argument("--sensor-ai", action="store_true")
+    p.add_argument("--experimental-dust-proxy", action="store_true")
+    p.add_argument("--model", type=Path, default=Path("ai/fire_model.joblib"))
     args = p.parse_args()
+    if args.experimental_dust_proxy and not args.sensor_ai:
+        p.error("--experimental-dust-proxy requires --sensor-ai")
+    ai = None
+    fields = list(FIELDS)
+    if args.sensor_ai:
+        from sensor_ai import SensorAI, AI_FIELDS
+        ai = SensorAI(args.model, args.experimental_dust_proxy)
+        fields.extend(AI_FIELDS)
     if not args.confirm_wiring:
         p.error("Verify Sharp LED driver, divider and PWM waveform before proceeding.")
     if not math.isfinite(args.duration) or args.duration < 0:
@@ -163,7 +174,7 @@ def main():
         stack.callback(dht.exit)
         flame = stack.enter_context(DigitalInputDevice(config.FLAME_BCM, pull_up=False))
         handle = stack.enter_context(path.open("x", newline="", encoding="utf-8"))
-        writer = csv.DictWriter(handle, fieldnames=FIELDS)
+        writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
         handle.flush()
         stack.enter_context(sharp_pwm())
@@ -178,6 +189,8 @@ def main():
                        condition=args.condition, sample_index=index,
                        elapsed_s=round(cycle - started, 3),
                        acquisition_ms=round((time.monotonic() - cycle) * 1000, 1))
+            if ai is not None:
+                row.update(ai.predict(row))
             writer.writerow(row)
             handle.flush()
             print(f"#{index} T={row.get('temperature_c', 'NA')} C "
@@ -187,6 +200,10 @@ def main():
                   f"SHARP_PEAK_ADC={row.get('sharp_adc_peak_v', 'NA')} V "
                   f"FLAME={row.get('flame_detected', 'NA')} "
                   f"| {row['errors'] or 'OK'}", flush=True)
+            if ai is not None:
+                print(f"  AI={row['sensor_ai_state']} candidate={row['sensor_ai_candidate']} "
+                      f"score={row['sensor_ai_score']} samples={row['sensor_ai_samples']} "
+                      f"OOD={row['sensor_ai_out_of_range']} | UNVALIDATED INPUT", flush=True)
             time.sleep(max(0, 2.1 - (time.monotonic() - cycle)))
     print(f"Saved {index} rows to {path}", flush=True)
 
