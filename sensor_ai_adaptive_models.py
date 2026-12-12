@@ -8,7 +8,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 BASE = ['temperature_c', 'humidity_pct', 'mq2_voltage_v', 'flame_detected']
-WINDOW = 10
+WINDOW = 5
 AI_FIELDS = ['sensor_ai_state', 'sensor_ai_candidate', 'sensor_ai_score',
              'sensor_ai_window_ready', 'sensor_ai_samples', 'sensor_ai_out_of_range',
              'sensor_ai_reason', 'sensor_ai_input_validated', 'sensor_ai_proxy']
@@ -66,8 +66,8 @@ def train(source, target, include_sharp=False):
     fire=round(chosen['threshold'],6); warning=fire/2
     T,ty=build(te,[(0,1)])
     U,uy=build(te,[(-8,.8),(-4,1.4),(3,1.3)])
-    report=dict(dataset='synthetic only',train_episodes=len(tr),validation_episodes=len(va),test_episodes=len(te),validation=chosen,test_original=metrics(ty,model.predict_proba(T)[:,1],fire),test_shifted=metrics(uy,model.predict_proba(U)[:,1],fire),warning_threshold=warning,features=list(X.columns))
-    bundle=dict(model=model,features=list(X.columns),ranges={c:[float(X[c].min()),float(X[c].max())] for c in columns},fire=fire,warning=warning,sklearn_version=sklearn.__version__)
+    report=dict(window_samples=WINDOW,dataset='synthetic only',train_episodes=len(tr),validation_episodes=len(va),test_episodes=len(te),validation=chosen,test_original=metrics(ty,model.predict_proba(T)[:,1],fire),test_shifted=metrics(uy,model.predict_proba(U)[:,1],fire),warning_threshold=warning,features=list(X.columns))
+    bundle=dict(window_samples=WINDOW,model=model,features=list(X.columns),ranges={c:[float(X[c].min()),float(X[c].max())] for c in columns},fire=fire,warning=warning,sklearn_version=sklearn.__version__)
     target=Path(target);target.parent.mkdir(parents=True,exist_ok=True)
     joblib.dump(bundle,target,compress=3)
     target.with_suffix('.json').write_text(json.dumps(report,indent=2))
@@ -80,6 +80,8 @@ class SensorAI:
         self.bundle=joblib.load(model_path)
         if self.bundle['sklearn_version'] != sklearn.__version__:
             raise RuntimeError('scikit-learn version mismatch; train locally')
+        if self.bundle.get('window_samples', 10) != WINDOW:
+            raise RuntimeError('Model window mismatch; retrain both adaptive models with --train')
         self.reset()
 
     def reset(self):
