@@ -1,4 +1,4 @@
-"""Phase 2: synchronized-ish sensor CSV acquisition, no actuator control.
+"""Sensor acquisition and optional demonstration indicators; no relay or pump.
 
 Sharp voltages are asynchronous diagnostic statistics, not calibrated PM.
 Run with verified Sharp wiring and Pi 5 PWM overlay; never run another
@@ -139,7 +139,13 @@ def main():
     p.add_argument("--fusion", action="store_true")
     p.add_argument("--vision-status", type=Path, default=Path("data/vision_status.json"))
     p.add_argument("--dht-backend", choices=["adafruit", "kernel"], default="adafruit")
+    p.add_argument("--indicators", action="store_true", help="Enable demo LEDs from fusion state")
+    p.add_argument("--buzzer-active", choices=["high", "low"], help="Enable buzzer using verified module polarity")
     args = p.parse_args()
+    if args.indicators and not args.fusion:
+        p.error("--indicators requires --fusion")
+    if args.buzzer_active and not args.indicators:
+        p.error("--buzzer-active requires --indicators")
     if args.fusion and not args.sensor_ai_adaptive:
         p.error("--fusion requires --sensor-ai-adaptive")
     if sum((args.sensor_ai, args.sensor_ai_v2, args.sensor_ai_adaptive)) > 1:
@@ -181,9 +187,13 @@ def main():
     path = args.output / f"sensors_{episode}.csv"
     args.output.mkdir(parents=True, exist_ok=True)
     print(f"CSV: {path}", flush=True)
-    print("Sharp: experimental asynchronous statistics only; no actuators.", flush=True)
+    print("Sharp: experimental asynchronous statistics only; relay/pump disabled.", flush=True)
 
     with ExitStack() as stack:
+        indicators = None
+        if args.indicators:
+            from indicators import Indicators
+            indicators = stack.enter_context(Indicators(args.buzzer_active))
         i2c = board.I2C()
         stack.callback(i2c.deinit)
         adc = ADS.ADS1115(i2c, address=config.ADS_ADDRESS)
@@ -220,6 +230,8 @@ def main():
                 row.update(ai.predict(row))
             if decision is not None:
                 row.update(decision.update(row, read_vision(args.vision_status)))
+                if indicators is not None:
+                    indicators.update(row)
             writer.writerow(row)
             handle.flush()
             print(f"#{index} T={row.get('temperature_c', 'NA')} C "
