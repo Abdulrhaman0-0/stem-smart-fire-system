@@ -12,6 +12,15 @@ DIVIDER_RATIO = 0.5  # 10k series + 10k to ground
 GREEN_LED_BCM = 22
 YELLOW_LED_BCM = 23
 RED_LED_BCM = 24
+BLUE_LED_BCM = 26  # FAULT, physical pin 37
 BUZZER_BCM = 25
 RELAY_BCM = 27
 FLAME_ACTIVE_HIGH = True  # confirmed by team during functional test
+
+# Reserved status LED mapping for later output integration.
+STATUS_LED_BCM = {
+    'NORMAL': GREEN_LED_BCM,
+    'WARNING': YELLOW_LED_BCM,
+    'FIRE': RED_LED_BCM,
+    'FAULT': BLUE_LED_BCM,
+}
