@@ -136,7 +136,11 @@ def main():
     p.add_argument("--sensor-ai-adaptive", action="store_true")
     p.add_argument("--experimental-dust-proxy", action="store_true")
     p.add_argument("--model", type=Path)
+    p.add_argument("--fusion", action="store_true")
+    p.add_argument("--vision-status", type=Path, default=Path("data/vision_status.json"))
     args = p.parse_args()
+    if args.fusion and not args.sensor_ai_adaptive:
+        p.error("--fusion requires --sensor-ai-adaptive")
     if sum((args.sensor_ai, args.sensor_ai_v2, args.sensor_ai_adaptive)) > 1:
         p.error("Select only one sensor AI version")
     if args.experimental_dust_proxy and not args.sensor_ai:
@@ -155,6 +159,11 @@ def main():
         from sensor_ai_adaptive import SensorAI, AI_FIELDS
         ai = SensorAI(args.model or Path("ai/fire_model_adaptive.joblib"))
         fields.extend(AI_FIELDS)
+    decision = None
+    if args.fusion:
+        from fusion import Fusion, FIELDS as FUSION_FIELDS, read_vision
+        decision = Fusion()
+        fields.extend(FUSION_FIELDS)
     if not args.confirm_wiring:
         p.error("Verify Sharp LED driver, divider and PWM waveform before proceeding.")
     if not math.isfinite(args.duration) or args.duration < 0:
@@ -203,6 +212,8 @@ def main():
                        acquisition_ms=round((time.monotonic() - cycle) * 1000, 1))
             if ai is not None:
                 row.update(ai.predict(row))
+            if decision is not None:
+                row.update(decision.update(row, read_vision(args.vision_status)))
             writer.writerow(row)
             handle.flush()
             print(f"#{index} T={row.get('temperature_c', 'NA')} C "
@@ -218,6 +229,11 @@ def main():
                       f"OOD={row['sensor_ai_out_of_range']} "
                       f"MODEL={row.get('sensor_ai_model', '-')} SHARP={row.get('sharp_ai_status', '-')} "
                       f"| UNVALIDATED INPUT", flush=True)
+            if decision is not None:
+                print(f"  FUSION={row['fusion_state']} DEGRADED={row['fusion_degraded']} "
+                      f"VISION_FIRE={row['vision_fire_active']} "
+                      f"SMOKE={row['vision_smoke_confidence']} "
+                      f"| {row['fusion_reason']}", flush=True)
             time.sleep(max(0, 2.1 - (time.monotonic() - cycle)))
     print(f"Saved {index} rows to {path}", flush=True)
 
