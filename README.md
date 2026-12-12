@@ -111,10 +111,10 @@ OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 python sensor_ai_adaptive.py --train sm
 
 This writes `ai/fire_model_adaptive.joblib` and
 `ai/fire_model_adaptive_full.joblib` plus separate JSON metrics.
-Both models train on complete 10-sample windows. The fallback model excludes
+Both adaptive models now train on complete 5-sample windows (retrain after updating; older 10-sample bundles are rejected). The fallback model excludes
 Sharp. The full model includes the unvalidated estimated AO peak proxy.
 The fallback continues when Sharp is missing or outside the full model's
-training range. Sharp re-enters inference only after ten consecutive valid
+training range. Sharp re-enters inference only after five consecutive valid
 samples, without clearing the fallback history. An out-of-range high reading
 remains visible in the CSV and is not evidence that the environment is safe.
 Core sensor faults and sampling gaps retain the existing guard.
