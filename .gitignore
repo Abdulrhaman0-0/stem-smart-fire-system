@@ -9,3 +9,4 @@ data/*.csv
 !docs/*.png
 .vision-venv/
 models/*.onnx
+data/vision_status.json*
