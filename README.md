@@ -96,3 +96,37 @@ sudo .venv/bin/python collect_sensors.py --confirm-wiring --duration 60 --condit
 ```
 
 The experimental opt-in maps Sharp estimated AO peak to the original dust voltage feature; this is an unvalidated proxy, not a calibrated equivalent. MQ-2 is passed as estimated AO, flame as verified active-HIGH flag. No clipping, fabricated values, or changes to the original model thresholds/features. Out-of-domain readings or irregular sample intervals reset the original predictor as implemented in its package. Each CSV AI result has `sensor_ai_input_validated=False`; no downstream logic may treat the candidate as verified safety status. Without the explicit proxy option, the adapter reports FAULT instead of supplying incompatible dust inputs. Risk scores are uncalibrated classifier outputs. Original synthetic examples passed in the build environment; Pi integration and physical detection accuracy remain untested.
+
+## Phase 3c: adaptive sensor AI (experimental)
+
+The original ZIP is now tracked in the repository. Train two matching models
+using the same episode split and synthetic temperature/gas augmentation:
+
+```bash
+cd ~/stem-smart-fire-system
+git pull origin main
+source .venv/bin/activate
+OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 python sensor_ai_adaptive.py --train smartfire_ai_v1.zip
+```
+
+This writes `ai/fire_model_adaptive.joblib` and
+`ai/fire_model_adaptive_full.joblib` plus separate JSON metrics.
+Both models train on complete 10-sample windows. The fallback model excludes
+Sharp. The full model includes the unvalidated estimated AO peak proxy.
+The fallback continues when Sharp is missing or outside the full model's
+training range. Sharp re-enters inference only after ten consecutive valid
+samples, without clearing the fallback history. An out-of-range high reading
+remains visible in the CSV and is not evidence that the environment is safe.
+Core sensor faults and sampling gaps retain the existing guard.
+
+After verifying the Sharp circuit and restoring GPIO18 PWM mux (reboot if needed):
+
+```bash
+sudo .venv/bin/python collect_sensors.py --confirm-wiring --duration 120 --condition normal_air --sensor-ai-adaptive
+```
+
+The terminal and CSV identify the selected model and Sharp status. The scores
+are advisory, not validated fire probabilities. A NORMAL fallback result is
+not an all-clear; no actuator is controlled by this collector. The
+synthetically held-out complete-window metrics are not directly comparable
+to V1's all-sample metrics, and no real-world accuracy has been established.
