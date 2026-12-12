@@ -182,10 +182,8 @@ and pump/relay disconnected, run:
 
 ```bash
 .venv/bin/python -m unittest tests.test_fusion tests.test_onnx_fusion tests.test_indicators -v
-bash run_demo.sh
-# To include a verified active-high buzzer module:
-# bash run_demo.sh --buzzer-active high
-# Use low instead if the module was verified active-low.
+bash run_demo.sh --buzzer-active high
+# LEDs-only diagnostic: bash run_demo.sh
 ```
 
 The launcher runs the camera as the ordinary desktop user and the collector
@@ -197,3 +195,15 @@ optional buzzer, FAULT/WARMUP blue. A retained hazard may also display blue
 when core data is missing. Sharp-only fallback does not turn on blue.
 No relay or pump output is initialized. This is a supervised experimental
 school prototype, not an independent certified fire alarm.
+
+### Stable Prototype V1 — team acceptance (2026-12-12)
+
+The team confirmed the integrated camera, adaptive sensor inference, fusion,
+LED indicators and active-HIGH buzzer worked satisfactorily in its live demo.
+The accepted launch command is `bash run_demo.sh --buzzer-active high`.
+Keep the five-sample adaptive models, kernel DHT backend, ONNX 320 input,
+0.35 vision confidence threshold and 3 FPS cap unchanged for the next phase.
+This is qualitative team-reported functional acceptance, not measured
+real-world detection accuracy, endurance certification or elimination of
+all intermittent sensor faults. Keep the relay/pump isolated. Next phase:
+Firebase telemetry and dashboard integration, followed by Telegram alerts.
