@@ -13,7 +13,9 @@ def read_vision(path, now=None):
     now = time.monotonic() if now is None else now
     try:
         v = json.loads(Path(path).read_text())
-        age = now - float(v["monotonic_s"])
+        age = now - float(v.get("capture_monotonic_s", v["monotonic_s"]))
+        if not 0 <= now - float(v["monotonic_s"]) <= 6:
+            return None
         fire = float(v["fire_confidence"])
         smoke = float(v["smoke_confidence"])
         if not (0 <= age <= 6 and 0 <= fire <= 1 and 0 <= smoke <= 1):
@@ -23,7 +25,7 @@ def read_vision(path, now=None):
         if not isinstance(v["fire_active"], bool):
             return None
         return dict(age=age, fire=fire, smoke=smoke, active=v["fire_active"])
-    except (OSError, ValueError, TypeError, KeyError):
+    except (OSError, ValueError, TypeError, KeyError, OverflowError):
         return None
 
 
