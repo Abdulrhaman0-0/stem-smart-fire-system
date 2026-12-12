@@ -9,10 +9,19 @@ import time
 FIRE_NAMES = {"fire", "flame", "flames"}
 SMOKE_NAMES = {"smoke"}
 
+STATUS_PATH = None
+
 def emit(event, **fields):
-    print(json.dumps({"source": "camera_yolo",
-                      "timestamp": datetime.now(timezone.utc).isoformat(),
-                      "event": event, **fields}), flush=True)
+    data = {"source": "camera_yolo",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "monotonic_s": time.monotonic(),
+            "event": event, **fields}
+    if STATUS_PATH is not None:
+        import os
+        temp = STATUS_PATH.with_name(STATUS_PATH.name + f".{os.getpid()}.tmp")
+        temp.write_text(json.dumps(data), encoding="utf-8")
+        temp.replace(STATUS_PATH)
+    print(json.dumps(data), flush=True)
 
 class FireState:
     def __init__(self, confirm=2, clear=3):
@@ -32,6 +41,7 @@ class FireState:
         return None
 
 def main():
+    global STATUS_PATH
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--model", default="vision/models/fire_yolov8n.pt")
     p.add_argument("--source", default="0", help="USB camera index or local video path")
@@ -41,7 +51,12 @@ def main():
     p.add_argument("--clear-frames", type=int, default=3)
     p.add_argument("--show", action="store_true")
     p.add_argument("--snapshots", type=Path, help="Optional local folder for alert images")
+    p.add_argument("--status-file", type=Path, help="Atomic local status for fusion")
     args = p.parse_args()
+    STATUS_PATH = args.status_file
+    if STATUS_PATH is not None:
+        STATUS_PATH.parent.mkdir(parents=True, exist_ok=True)
+        emit("STARTING", fire_active=False)
     if not 0 < args.conf <= 1 or min(args.confirm_frames, args.clear_frames) < 1:
         p.error("Invalid threshold or frame counts")
     if args.imgsz < 32 or args.imgsz % 32:
