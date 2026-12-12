@@ -132,16 +132,23 @@ def main():
                    help="Operator note only, not a ground-truth fire label")
     p.add_argument("--output", type=Path, default=Path("data"))
     p.add_argument("--sensor-ai", action="store_true")
+    p.add_argument("--sensor-ai-v2", action="store_true")
     p.add_argument("--experimental-dust-proxy", action="store_true")
-    p.add_argument("--model", type=Path, default=Path("ai/fire_model.joblib"))
+    p.add_argument("--model", type=Path)
     args = p.parse_args()
+    if args.sensor_ai and args.sensor_ai_v2:
+        p.error("Select only one sensor AI version")
     if args.experimental_dust_proxy and not args.sensor_ai:
         p.error("--experimental-dust-proxy requires --sensor-ai")
     ai = None
     fields = list(FIELDS)
     if args.sensor_ai:
         from sensor_ai import SensorAI, AI_FIELDS
-        ai = SensorAI(args.model, args.experimental_dust_proxy)
+        ai = SensorAI(args.model or Path("ai/fire_model.joblib"), args.experimental_dust_proxy)
+        fields.extend(AI_FIELDS)
+    elif args.sensor_ai_v2:
+        from sensor_ai_v2 import SensorAI, AI_FIELDS
+        ai = SensorAI(args.model or Path("ai/fire_model_v2.joblib"))
         fields.extend(AI_FIELDS)
     if not args.confirm_wiring:
         p.error("Verify Sharp LED driver, divider and PWM waveform before proceeding.")
