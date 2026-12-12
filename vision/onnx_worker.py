@@ -43,7 +43,10 @@ def main():
     p.add_argument("--confidence", type=float, default=.35)
     p.add_argument("--status-file", type=Path, default=Path("data/vision_status.json"))
     p.add_argument("--duration", type=float, default=0, help="0 runs until stopped")
+    p.add_argument("--max-fps", type=float, default=3, help="Inference FPS cap; 0 disables cap")
     a = p.parse_args()
+    if not math.isfinite(a.max_fps) or a.max_fps < 0:
+        p.error("Invalid FPS cap")
     if not (0 < a.confidence < 1 and math.isfinite(a.duration) and a.duration >= 0):
         p.error("Invalid confidence or duration")
     path = a.status_file
@@ -58,6 +61,7 @@ def main():
     signal.signal(signal.SIGTERM, stop)
     try:
         import cv2
+        cv2.setNumThreads(1)
         model = VisionModel(WEIGHTS, confidence=a.confidence)
         source = int(a.source) if a.source.isdecimal() else a.source
         cap = cv2.VideoCapture(source)
@@ -72,6 +76,7 @@ def main():
         last_report = 0
         count = 0
         while not a.duration or time.monotonic() - started < a.duration:
+            cycle = time.monotonic()
             ok, frame = cap.read()
             if not ok or frame is None:
                 if isinstance(source, int):
@@ -104,6 +109,8 @@ def main():
                 cv2.imshow("SmartFire ONNX Fusion - Q to quit",frame)
                 if cv2.waitKey(1)&255 in (ord("q"),27):
                     break
+            if a.max_fps:
+                time.sleep(max(0, 1/a.max_fps - (time.monotonic()-cycle)))
     except KeyboardInterrupt:
         pass
     except Exception as exc:
