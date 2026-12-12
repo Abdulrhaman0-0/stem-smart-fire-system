@@ -7,3 +7,5 @@ data/*.csv
 *.jpg
 *.png
 !docs/*.png
+.vision-venv/
+models/*.onnx
