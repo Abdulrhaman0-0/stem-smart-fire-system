@@ -138,6 +138,7 @@ def main():
     p.add_argument("--model", type=Path)
     p.add_argument("--fusion", action="store_true")
     p.add_argument("--vision-status", type=Path, default=Path("data/vision_status.json"))
+    p.add_argument("--dht-backend", choices=["adafruit", "kernel"], default="adafruit")
     args = p.parse_args()
     if args.fusion and not args.sensor_ai_adaptive:
         p.error("--fusion requires --sensor-ai-adaptive")
@@ -169,7 +170,6 @@ def main():
     if not math.isfinite(args.duration) or args.duration < 0:
         p.error("Duration must be finite and nonnegative.")
     import board
-    import adafruit_dht
     import adafruit_ads1x15.ads1115 as ADS
     from adafruit_ads1x15.analog_in import AnalogIn
     from gpiozero import DigitalInputDevice
@@ -191,7 +191,13 @@ def main():
         adc.data_rate = 860
         mq2 = AnalogIn(adc, config.MQ2_CHANNEL)
         sharp = AnalogIn(adc, config.SHARP_CHANNEL)
-        dht = adafruit_dht.DHT22(board.D4, use_pulseio=False)
+        if args.dht_backend == "kernel":
+            from dht_kernel import KernelDHT
+            dht = KernelDHT()
+        else:
+            import adafruit_dht
+            dht = adafruit_dht.DHT22(board.D4, use_pulseio=False)
+        print(f"DHT22 backend: {args.dht_backend}", flush=True)
         stack.callback(dht.exit)
         flame = stack.enter_context(DigitalInputDevice(config.FLAME_BCM, pull_up=False))
         handle = stack.enter_context(path.open("x", newline="", encoding="utf-8"))
