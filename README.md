@@ -174,3 +174,26 @@ test is not a validated physical fire trial. CSV captures per-sample sensor
 and fusion decisions. No LEDs, buzzer, relay or pump are driven in this
 phase. The reserved blue FAULT LED uses BCM26, physical 37, with a 330 ohm
 series resistor. Output integration is deferred.
+
+## Phase 5: integrated demonstration indicators
+
+With the verified kernel DHT overlay, restored PWM mux, verified LED wiring
+and pump/relay disconnected, run:
+
+```bash
+.venv/bin/python -m unittest tests.test_fusion tests.test_onnx_fusion tests.test_indicators -v
+bash run_demo.sh
+# To include a verified active-high buzzer module:
+# bash run_demo.sh --buzzer-active high
+# Use low instead if the module was verified active-low.
+```
+
+The launcher runs the camera as the ordinary desktop user and the collector
+with sudo, using a private temporary status directory. It preserves the
+two CPU affinity groups and 3 FPS cap. Ctrl+C stops the demo; normal cleanup
+turns off the initialized indicators. Restore GPIO18 PWM mux (reboot if
+needed) before restarting. NORMAL is green, WARNING yellow, FIRE red with
+optional buzzer, FAULT/WARMUP blue. A retained hazard may also display blue
+when core data is missing. Sharp-only fallback does not turn on blue.
+No relay or pump output is initialized. This is a supervised experimental
+school prototype, not an independent certified fire alarm.
