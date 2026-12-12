@@ -81,7 +81,7 @@ CSV files are written to `data/sensors_<episode_id>.csv` (ignored by Git). Each 
 
 ### Reserved actuator pins (test later)
 
-BCM22 green (physical 15), BCM23 yellow (16), BCM24 red (18), BCM25 buzzer (22), BCM27 relay (13). Each LED uses its own 330 ohm series resistor. Verify module supply voltage, trigger polarity, GPIO current and inactive bias. The isolated test is `python -m tests.test_actuators leds`; buzzer/relay require explicit polarity, and the relay must have its load disconnected. Do not connect or automate a pump until separate safe demonstration testing is complete.
+BCM22 green (physical 15), BCM23 yellow (16), BCM24 red (18), BCM26 blue FAULT (37), BCM25 buzzer (22), BCM27 relay (13). Each LED uses its own 330 ohm series resistor. Verify module supply voltage, trigger polarity, GPIO current and inactive bias. The isolated test is `python -m tests.test_actuators leds`; buzzer/relay require explicit polarity, and the relay must have its load disconnected. Do not connect or automate a pump until separate safe demonstration testing is complete.
 
 ## Phase 3: original sensor AI v1 (experimental)
 
@@ -130,3 +130,47 @@ are advisory, not validated fire probabilities. A NORMAL fallback result is
 not an all-clear; no actuator is controlled by this collector. The
 synthetically held-out complete-window metrics are not directly comparable
 to V1's all-sample metrics, and no real-world accuracy has been established.
+
+## Phase 4: integrated ONNX vision + adaptive sensor AI + fusion
+
+The team reported better qualitative ONNX camera performance than the older
+PyTorch model. ONNX is the selected demonstration backend; comparative
+accuracy and throughput have not yet been measured. Keep the legacy PT
+worker for comparison, but never run both camera workers simultaneously.
+
+The ONNX worker uses the already downloaded checksum-verified model and the
+existing 0.35 detection threshold, confirms visual fire on two consecutive
+frames and clears on three misses. Its atomic status file carries capture
+and publication monotonic timestamps. Fusion rejects stale vision after
+six seconds and preserves existing alerts on unavailable data.
+
+```bash
+cd ~/stem-smart-fire-system
+git pull origin main
+.venv/bin/python -m unittest tests.test_fusion tests.test_onnx_fusion -v
+```
+
+Restore the PWM pin mux by rebooting if needed. Verify wiring first.
+Run in two terminals on the same Pi:
+
+```bash
+# Terminal 1
+cd ~/stem-smart-fire-system
+.vision-venv/bin/python -m vision.onnx_worker --source 0 --show
+```
+
+```bash
+# Terminal 2
+cd ~/stem-smart-fire-system
+sudo .venv/bin/python collect_sensors.py --confirm-wiring --duration 0 --sensor-ai-adaptive --fusion
+```
+
+Test normal air after warmup, then display fire/smoke videos on a screen,
+remove the videos and observe recovery, and stop the camera worker to
+observe FAULT (or retained previous alert with degraded status). Use the
+offline tests for direct-flame priority and simultaneous positive AI
+sources; do not create actual fires or release combustible gases. A display
+test is not a validated physical fire trial. CSV captures per-sample sensor
+and fusion decisions. No LEDs, buzzer, relay or pump are driven in this
+phase. The reserved blue FAULT LED uses BCM26, physical 37, with a 330 ohm
+series resistor. Output integration is deferred.
