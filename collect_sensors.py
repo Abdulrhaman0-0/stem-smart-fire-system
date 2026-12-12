@@ -133,10 +133,11 @@ def main():
     p.add_argument("--output", type=Path, default=Path("data"))
     p.add_argument("--sensor-ai", action="store_true")
     p.add_argument("--sensor-ai-v2", action="store_true")
+    p.add_argument("--sensor-ai-adaptive", action="store_true")
     p.add_argument("--experimental-dust-proxy", action="store_true")
     p.add_argument("--model", type=Path)
     args = p.parse_args()
-    if args.sensor_ai and args.sensor_ai_v2:
+    if sum((args.sensor_ai, args.sensor_ai_v2, args.sensor_ai_adaptive)) > 1:
         p.error("Select only one sensor AI version")
     if args.experimental_dust_proxy and not args.sensor_ai:
         p.error("--experimental-dust-proxy requires --sensor-ai")
@@ -149,6 +150,10 @@ def main():
     elif args.sensor_ai_v2:
         from sensor_ai_v2 import SensorAI, AI_FIELDS
         ai = SensorAI(args.model or Path("ai/fire_model_v2.joblib"))
+        fields.extend(AI_FIELDS)
+    elif args.sensor_ai_adaptive:
+        from sensor_ai_adaptive import SensorAI, AI_FIELDS
+        ai = SensorAI(args.model or Path("ai/fire_model_adaptive.joblib"))
         fields.extend(AI_FIELDS)
     if not args.confirm_wiring:
         p.error("Verify Sharp LED driver, divider and PWM waveform before proceeding.")
@@ -210,7 +215,9 @@ def main():
             if ai is not None:
                 print(f"  AI={row['sensor_ai_state']} candidate={row['sensor_ai_candidate']} "
                       f"score={row['sensor_ai_score']} samples={row['sensor_ai_samples']} "
-                      f"OOD={row['sensor_ai_out_of_range']} | UNVALIDATED INPUT", flush=True)
+                      f"OOD={row['sensor_ai_out_of_range']} "
+                      f"MODEL={row.get('sensor_ai_model', '-')} SHARP={row.get('sharp_ai_status', '-')} "
+                      f"| UNVALIDATED INPUT", flush=True)
             time.sleep(max(0, 2.1 - (time.monotonic() - cycle)))
     print(f"Saved {index} rows to {path}", flush=True)
 
