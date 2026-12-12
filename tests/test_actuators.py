@@ -28,7 +28,7 @@ def pulse(name, pin, active_high, duration):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("target", choices=["leds", "green", "yellow", "red", "buzzer", "relay"])
+    parser.add_argument("target", choices=["leds", "green", "yellow", "red", "blue", "buzzer", "relay"])
     parser.add_argument("--active", choices=["high", "low"])
     parser.add_argument("--confirm-load-disconnected", action="store_true")
     args = parser.parse_args()
@@ -38,7 +38,7 @@ def main():
         parser.error("Disconnect the pump/load and pass --confirm-load-disconnected.")
     signal.signal(signal.SIGTERM, stop)
     leds = {"green": config.GREEN_LED_BCM, "yellow": config.YELLOW_LED_BCM,
-            "red": config.RED_LED_BCM}
+            "red": config.RED_LED_BCM, "blue": config.BLUE_LED_BCM}
     try:
         if args.target == "leds":
             for name, pin in leds.items():
