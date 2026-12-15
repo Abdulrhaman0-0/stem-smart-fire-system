@@ -207,3 +207,102 @@ This is qualitative team-reported functional acceptance, not measured
 real-world detection accuracy, endurance certification or elimination of
 all intermittent sensor faults. Keep the relay/pump isolated. Next phase:
 Firebase telemetry and dashboard integration, followed by Telegram alerts.
+
+## Phase 6: fail-safe pump relay software integration
+
+The relay output is BCM27 (physical pin 13). The new `pump_relay.py`
+controller is disabled by default and does not open the GPIO unless explicitly
+enabled. When enabled, it requests pump ON only for the fused `FIRE` state;
+`NORMAL`, `WARNING`, `FAULT`, `WARMUP`, unknown states and shutdown all
+request OFF. The relay input was confirmed by the team as active-HIGH: BCM27 at about
+3.0–3.3V activates the relay; LOW (0V) deactivates it. The software therefore
+uses `active_high=True` when launched with `--pump-relay-active high`.
+
+Hardware-free tests:
+
+```bash
+.venv/bin/python -m unittest tests.test_pump_relay -v
+```
+
+The integrated launcher passes its extra arguments to `collect_sensors.py`.
+The relay polarity has been reported as active-HIGH by the team. After
+confirming the Pi-side wiring and the relay's OFF behavior during boot, use:
+
+```bash
+bash run_demo.sh --enable-pump --pump-relay-active high
+```
+
+This enables the pump output only for a fused FIRE decision. The standard
+launcher remains pump-disabled unless these flags are supplied. Do not test with an actual
+fire or combustible gas. This is a supervised school demonstration, not a
+certified fire alarm or automatic suppression system.
+
+
+## Phase 7: Firebase Realtime Database telemetry
+
+Install the optional cloud dependency in the existing Pi environment:
+
+```bash
+cd ~/stem-smart-fire-system
+.venv/bin/pip install -r requirements-cloud.txt
+cp .env.example .env
+mkdir -p secrets
+```
+
+Fill `.env` with the Firebase Realtime Database URL and the path to the
+Firebase Admin service-account JSON. Place that JSON at the configured local
+path under `secrets/`. Never commit either file; both are excluded by
+`.gitignore`. Use the database URL shown by the Firebase console.
+
+Enable telemetry on the integrated launcher with:
+
+```bash
+bash run_demo.sh --buzzer-active high --firebase-sync
+```
+
+The collector writes a durable local SQLite outbox first. A background worker
+uploads each row without blocking sensor acquisition or local fusion. Failed
+uploads remain queued and retry when connectivity returns. Firebase stores:
+
+- `devices/{device_id}/latest`: most recent sensor, AI and fusion row.
+- `devices/{device_id}/readings/{record_key}`: historical telemetry.
+- `devices/{device_id}/events/{record_key}`: state-change events only.
+
+The default device ID is `raspberry-pi-5`; override it with
+`SMARTFIRE_DEVICE_ID` in `.env`. The web dashboard is not part of this
+phase yet. Do not enable public database writes; the future dashboard should
+use read-only access with an appropriate authentication/rules setup.
+
+
+## Phase 8: Telegram state-change alerts
+
+The optional Telegram sender watches fused state transitions. It sends
+notifications for WARNING, FIRE and FAULT, and a recovery message when the
+system returns to NORMAL after an alert. Repeated samples in the same state
+do not generate repeated messages. Messages are stored in a local SQLite
+outbox and sent by a background thread; a network/API failure does not stop
+sensor acquisition or local outputs.
+
+Create a bot with Telegram's BotFather, start a conversation with it, and
+place the bot token and destination chat ID in the local `.env` file:
+
+```dotenv
+TELEGRAM_BOT_TOKEN=your_bot_token
+TELEGRAM_CHAT_ID=your_chat_id
+```
+
+Do not paste the token into GitHub or commit `.env`. Enable alerts on the
+integrated launcher with:
+
+```bash
+bash run_demo.sh --buzzer-active high --telegram-alerts
+```
+
+Hardware-free transition tests:
+
+```bash
+.venv/bin/python -m unittest tests.test_telegram_alerts -v
+```
+
+Telegram alerts are advisory. They are not a replacement for local indicators
+or direct observation of the prototype.

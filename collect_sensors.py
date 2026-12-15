@@ -1,8 +1,9 @@
-"""Sensor acquisition and optional demonstration indicators; no relay or pump.
+"""Sensor acquisition, adaptive AI, fusion and optional supervised outputs.
 
 Sharp voltages are asynchronous diagnostic statistics, not calibrated PM.
-Run with verified Sharp wiring and Pi 5 PWM overlay; never run another
-hardware test concurrently. No automatic fire labels or inference.
+The pump relay is OFF unless explicitly enabled with a verified polarity.
+Run with verified wiring and Pi 5 PWM overlay; never run another hardware
+test concurrently. No automatic fire labels or inference.
 """
 import argparse
 import csv
@@ -141,11 +142,29 @@ def main():
     p.add_argument("--dht-backend", choices=["adafruit", "kernel"], default="adafruit")
     p.add_argument("--indicators", action="store_true", help="Enable demo LEDs from fusion state")
     p.add_argument("--buzzer-active", choices=["high", "low"], help="Enable buzzer using verified module polarity")
+    p.add_argument("--enable-pump", action="store_true",
+                   help="Enable supervised pump relay control (OFF except fused FIRE)")
+    p.add_argument("--pump-relay-active", choices=["high", "low"],
+                   help="Required verified relay trigger polarity when --enable-pump is used")
+    p.add_argument("--firebase-sync", action="store_true",
+                   help="Queue telemetry to Firebase Realtime Database in the background")
+    p.add_argument("--telegram-alerts", action="store_true",
+                   help="Send deduplicated state-change alerts through Telegram")
     args = p.parse_args()
     if args.indicators and not args.fusion:
         p.error("--indicators requires --fusion")
     if args.buzzer_active and not args.indicators:
         p.error("--buzzer-active requires --indicators")
+    if args.enable_pump and not args.fusion:
+        p.error("--enable-pump requires --fusion")
+    if args.enable_pump and args.pump_relay_active is None:
+        p.error("--enable-pump requires the verified --pump-relay-active high|low")
+    if args.pump_relay_active and not args.enable_pump:
+        p.error("--pump-relay-active requires --enable-pump")
+    if args.firebase_sync and not args.fusion:
+        p.error("--firebase-sync requires --fusion")
+    if args.telegram_alerts and not args.fusion:
+        p.error("--telegram-alerts requires --fusion")
     if args.fusion and not args.sensor_ai_adaptive:
         p.error("--fusion requires --sensor-ai-adaptive")
     if sum((args.sensor_ai, args.sensor_ai_v2, args.sensor_ai_adaptive)) > 1:
@@ -187,7 +206,8 @@ def main():
     path = args.output / f"sensors_{episode}.csv"
     args.output.mkdir(parents=True, exist_ok=True)
     print(f"CSV: {path}", flush=True)
-    print("Sharp: experimental asynchronous statistics only; relay/pump disabled.", flush=True)
+    print("Sharp: experimental asynchronous statistics only; no calibrated PM output.", flush=True)
+    print("Pump relay: enabled only by explicit --enable-pump; otherwise OFF.", flush=True)
 
     with ExitStack() as stack:
         indicators = None
@@ -215,6 +235,26 @@ def main():
         writer.writeheader()
         handle.flush()
         stack.enter_context(sharp_pwm())
+        cloud_sync = None
+        if args.firebase_sync:
+            from cloud_sync import FirebaseSync
+            cloud_sync = stack.enter_context(FirebaseSync())
+            print(f"Firebase sync enabled for device {cloud_sync.device_id}; "
+                  "uploads run in the background with a local retry outbox.", flush=True)
+        telegram_alerts = None
+        if args.telegram_alerts:
+            from telegram_alerts import TelegramAlerts
+            telegram_alerts = stack.enter_context(TelegramAlerts())
+            print(f"Telegram alerts enabled for device {telegram_alerts.device_id}; "
+                  "state changes are queued in the background.", flush=True)
+        pump_relay = None
+        if args.enable_pump:
+            from pump_relay import PumpRelay
+            pump_relay = stack.enter_context(PumpRelay(
+                enabled=True, active_high=(args.pump_relay_active == "high")))
+            print(f"Pump relay enabled on BCM{config.RELAY_BCM}; "
+                  f"trigger=active-{args.pump_relay_active.upper()}; "
+                  "pump runs only for fused FIRE.", flush=True)
         started = time.monotonic()
         index = 0
         while not args.duration or time.monotonic() - started < args.duration:
@@ -232,6 +272,18 @@ def main():
                 row.update(decision.update(row, read_vision(args.vision_status)))
                 if indicators is not None:
                     indicators.update(row)
+                if pump_relay is not None:
+                    pump_relay.update(row)
+            if cloud_sync is not None:
+                try:
+                    cloud_sync.publish(row)
+                except Exception as exc:
+                    print(f"Firebase local queue error: {type(exc).__name__}", flush=True)
+            if telegram_alerts is not None:
+                try:
+                    telegram_alerts.publish(row)
+                except Exception as exc:
+                    print(f"Telegram local queue error: {type(exc).__name__}", flush=True)
             writer.writerow(row)
             handle.flush()
             print(f"#{index} T={row.get('temperature_c', 'NA')} C "

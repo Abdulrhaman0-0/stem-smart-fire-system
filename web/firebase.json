@@ -1,0 +1,19 @@
+{
+  "hosting": {
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      "firebase-debug.log",
+      "firebase-config.example.js",
+      "**/.*",
+      "**/node_modules/**",
+      "firebase-rules.json",
+      "README.md",
+      "firebase-config.js",
+      "firebase-debug.*.log"
+    ]
+  },
+  "database": {
+    "rules": "firebase-rules.json"
+  }
+}

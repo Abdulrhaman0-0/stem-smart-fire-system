@@ -1,0 +1,19 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "devices": {
+      "raspberry-pi-5": {
+        "latest": {
+          ".read": true
+        },
+        "readings": {
+          ".read": "query.limitToLast != null && query.limitToLast <= 120"
+        },
+        "events": {
+          ".read": "query.limitToLast != null && query.limitToLast <= 20"
+        }
+      }
+    }
+  }
+}
