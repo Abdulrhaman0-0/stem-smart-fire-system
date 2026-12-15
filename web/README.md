@@ -26,3 +26,22 @@ Do not use public unauthenticated reads or public writes.
 - Latest 20 fusion state-change events.
 
 Sharp is shown as an uncalibrated voltage proxy, not particulate concentration.
+
+
+## Deploy with Firebase Hosting
+
+Install the Firebase CLI, select the same Firebase project, then deploy this
+folder:
+
+```bash
+npm install -g firebase-tools
+cd web
+firebase login
+firebase use --add
+firebase deploy --only hosting
+```
+
+Before deploying, create the local `firebase-config.js` file from the
+example. It is intentionally ignored by Git and must be present in the
+hosting directory at deploy time. In the Firebase console, enable Anonymous
+Authentication and publish the read-only rules from `firebase-rules.json`.
