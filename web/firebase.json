@@ -1,0 +1,12 @@
+{
+  "hosting": {
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      "firebase-debug.log",
+      "firebase-config.example.js",
+      "**/.*",
+      "**/node_modules/**"
+    ]
+  }
+}
