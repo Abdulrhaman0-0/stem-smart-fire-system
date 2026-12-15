@@ -207,3 +207,31 @@ This is qualitative team-reported functional acceptance, not measured
 real-world detection accuracy, endurance certification or elimination of
 all intermittent sensor faults. Keep the relay/pump isolated. Next phase:
 Firebase telemetry and dashboard integration, followed by Telegram alerts.
+
+## Phase 6: fail-safe pump relay software integration
+
+The relay output is BCM27 (physical pin 13). The new `pump_relay.py`
+controller is disabled by default and does not open the GPIO unless explicitly
+enabled. When enabled, it requests pump ON only for the fused `FIRE` state;
+`NORMAL`, `WARNING`, `FAULT`, `WARMUP`, unknown states and shutdown all
+request OFF. The relay trigger polarity is a mandatory explicit setting:
+never guess active-HIGH versus active-LOW.
+
+Hardware-free tests:
+
+```bash
+.venv/bin/python -m unittest tests.test_pump_relay -v
+```
+
+The integrated launcher passes its extra arguments to `collect_sensors.py`.
+Keep the pump disabled until the relay module polarity has been verified from
+the isolated relay test. After verification, the supervised demo command is:
+
+```bash
+bash run_demo.sh --buzzer-active high --enable-pump --pump-relay-active high
+```
+
+Replace `high` with `low` only if the relay module was verified active-LOW.
+This enables the pump output only for a fused FIRE decision. Do not test with
+an actual fire or combustible gas. This is a supervised school demonstration,
+not a certified fire alarm or automatic suppression system.
