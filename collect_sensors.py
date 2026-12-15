@@ -141,11 +141,21 @@ def main():
     p.add_argument("--dht-backend", choices=["adafruit", "kernel"], default="adafruit")
     p.add_argument("--indicators", action="store_true", help="Enable demo LEDs from fusion state")
     p.add_argument("--buzzer-active", choices=["high", "low"], help="Enable buzzer using verified module polarity")
+    p.add_argument("--enable-pump", action="store_true",
+                   help="Enable supervised pump relay control (OFF except fused FIRE)")
+    p.add_argument("--pump-relay-active", choices=["high", "low"],
+                   help="Required verified relay trigger polarity when --enable-pump is used")
     args = p.parse_args()
     if args.indicators and not args.fusion:
         p.error("--indicators requires --fusion")
     if args.buzzer_active and not args.indicators:
         p.error("--buzzer-active requires --indicators")
+    if args.enable_pump and not args.fusion:
+        p.error("--enable-pump requires --fusion")
+    if args.enable_pump and args.pump_relay_active is None:
+        p.error("--enable-pump requires the verified --pump-relay-active high|low")
+    if args.pump_relay_active and not args.enable_pump:
+        p.error("--pump-relay-active requires --enable-pump")
     if args.fusion and not args.sensor_ai_adaptive:
         p.error("--fusion requires --sensor-ai-adaptive")
     if sum((args.sensor_ai, args.sensor_ai_v2, args.sensor_ai_adaptive)) > 1:
@@ -187,13 +197,22 @@ def main():
     path = args.output / f"sensors_{episode}.csv"
     args.output.mkdir(parents=True, exist_ok=True)
     print(f"CSV: {path}", flush=True)
-    print("Sharp: experimental asynchronous statistics only; relay/pump disabled.", flush=True)
+    print("Sharp: experimental asynchronous statistics only; no calibrated PM output.", flush=True)
+    print("Pump relay: enabled only by explicit --enable-pump; otherwise OFF.", flush=True)
 
     with ExitStack() as stack:
         indicators = None
         if args.indicators:
             from indicators import Indicators
             indicators = stack.enter_context(Indicators(args.buzzer_active))
+        pump_relay = None
+        if args.enable_pump:
+            from pump_relay import PumpRelay
+            pump_relay = stack.enter_context(PumpRelay(
+                enabled=True, active_high=(args.pump_relay_active == "high")))
+            print(f"Pump relay enabled on BCM{config.RELAY_BCM}; "
+                  f"trigger=active-{args.pump_relay_active.upper()}; "
+                  "pump runs only for fused FIRE.", flush=True)
         i2c = board.I2C()
         stack.callback(i2c.deinit)
         adc = ADS.ADS1115(i2c, address=config.ADS_ADDRESS)
@@ -232,6 +251,8 @@ def main():
                 row.update(decision.update(row, read_vision(args.vision_status)))
                 if indicators is not None:
                     indicators.update(row)
+                if pump_relay is not None:
+                    pump_relay.update(row)
             writer.writerow(row)
             handle.flush()
             print(f"#{index} T={row.get('temperature_c', 'NA')} C "
