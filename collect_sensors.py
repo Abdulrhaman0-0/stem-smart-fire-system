@@ -146,6 +146,8 @@ def main():
                    help="Enable supervised pump relay control (OFF except fused FIRE)")
     p.add_argument("--pump-relay-active", choices=["high", "low"],
                    help="Required verified relay trigger polarity when --enable-pump is used")
+    p.add_argument("--firebase-sync", action="store_true",
+                   help="Queue telemetry to Firebase Realtime Database in the background")
     args = p.parse_args()
     if args.indicators and not args.fusion:
         p.error("--indicators requires --fusion")
@@ -157,6 +159,8 @@ def main():
         p.error("--enable-pump requires the verified --pump-relay-active high|low")
     if args.pump_relay_active and not args.enable_pump:
         p.error("--pump-relay-active requires --enable-pump")
+    if args.firebase_sync and not args.fusion:
+        p.error("--firebase-sync requires --fusion")
     if args.fusion and not args.sensor_ai_adaptive:
         p.error("--fusion requires --sensor-ai-adaptive")
     if sum((args.sensor_ai, args.sensor_ai_v2, args.sensor_ai_adaptive)) > 1:
@@ -227,6 +231,12 @@ def main():
         writer.writeheader()
         handle.flush()
         stack.enter_context(sharp_pwm())
+        cloud_sync = None
+        if args.firebase_sync:
+            from cloud_sync import FirebaseSync
+            cloud_sync = stack.enter_context(FirebaseSync())
+            print(f"Firebase sync enabled for device {cloud_sync.device_id}; "
+                  "uploads run in the background with a local retry outbox.", flush=True)
         pump_relay = None
         if args.enable_pump:
             from pump_relay import PumpRelay
@@ -254,6 +264,11 @@ def main():
                     indicators.update(row)
                 if pump_relay is not None:
                     pump_relay.update(row)
+            if cloud_sync is not None:
+                try:
+                    cloud_sync.publish(row)
+                except Exception as exc:
+                    print(f"Firebase local queue error: {type(exc).__name__}", flush=True)
             writer.writerow(row)
             handle.flush()
             print(f"#{index} T={row.get('temperature_c', 'NA')} C "
