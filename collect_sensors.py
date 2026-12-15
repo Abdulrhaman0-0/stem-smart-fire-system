@@ -1,8 +1,9 @@
-"""Sensor acquisition and optional demonstration indicators; no relay or pump.
+"""Sensor acquisition, adaptive AI, fusion and optional supervised outputs.
 
 Sharp voltages are asynchronous diagnostic statistics, not calibrated PM.
-Run with verified Sharp wiring and Pi 5 PWM overlay; never run another
-hardware test concurrently. No automatic fire labels or inference.
+The pump relay is OFF unless explicitly enabled with a verified polarity.
+Run with verified wiring and Pi 5 PWM overlay; never run another hardware
+test concurrently. No automatic fire labels or inference.
 """
 import argparse
 import csv
@@ -205,14 +206,6 @@ def main():
         if args.indicators:
             from indicators import Indicators
             indicators = stack.enter_context(Indicators(args.buzzer_active))
-        pump_relay = None
-        if args.enable_pump:
-            from pump_relay import PumpRelay
-            pump_relay = stack.enter_context(PumpRelay(
-                enabled=True, active_high=(args.pump_relay_active == "high")))
-            print(f"Pump relay enabled on BCM{config.RELAY_BCM}; "
-                  f"trigger=active-{args.pump_relay_active.upper()}; "
-                  "pump runs only for fused FIRE.", flush=True)
         i2c = board.I2C()
         stack.callback(i2c.deinit)
         adc = ADS.ADS1115(i2c, address=config.ADS_ADDRESS)
@@ -234,6 +227,14 @@ def main():
         writer.writeheader()
         handle.flush()
         stack.enter_context(sharp_pwm())
+        pump_relay = None
+        if args.enable_pump:
+            from pump_relay import PumpRelay
+            pump_relay = stack.enter_context(PumpRelay(
+                enabled=True, active_high=(args.pump_relay_active == "high")))
+            print(f"Pump relay enabled on BCM{config.RELAY_BCM}; "
+                  f"trigger=active-{args.pump_relay_active.upper()}; "
+                  "pump runs only for fused FIRE.", flush=True)
         started = time.monotonic()
         index = 0
         while not args.duration or time.monotonic() - started < args.duration:
