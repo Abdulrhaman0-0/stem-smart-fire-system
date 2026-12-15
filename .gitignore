@@ -16,3 +16,4 @@ secrets/
 *-service-account*.json
 serviceAccountKey*.json
 data/cloud_outbox.sqlite3*
+web/firebase-config.js
