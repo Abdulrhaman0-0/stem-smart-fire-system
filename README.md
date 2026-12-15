@@ -225,13 +225,45 @@ Hardware-free tests:
 
 The integrated launcher passes its extra arguments to `collect_sensors.py`.
 Keep the pump disabled until the relay module polarity has been verified from
-the isolated relay test. After verification, the supervised demo command is:
+the isolated relay test. After verification, add both `--enable-pump` and
+`--pump-relay-active high` or `--pump-relay-active low`, matching the
+measured trigger polarity. Never select a polarity by guesswork. This enables
+the pump output only for a fused FIRE decision. Do not test with an actual
+fire or combustible gas. This is a supervised school demonstration, not a
+certified fire alarm or automatic suppression system.
+
+
+## Phase 7: Firebase Realtime Database telemetry
+
+Install the optional cloud dependency in the existing Pi environment:
 
 ```bash
-bash run_demo.sh --buzzer-active high --enable-pump --pump-relay-active high
+cd ~/stem-smart-fire-system
+.venv/bin/pip install -r requirements-cloud.txt
+cp .env.example .env
+mkdir -p secrets
 ```
 
-Replace `high` with `low` only if the relay module was verified active-LOW.
-This enables the pump output only for a fused FIRE decision. Do not test with
-an actual fire or combustible gas. This is a supervised school demonstration,
-not a certified fire alarm or automatic suppression system.
+Fill `.env` with the Firebase Realtime Database URL and the path to the
+Firebase Admin service-account JSON. Place that JSON at the configured local
+path under `secrets/`. Never commit either file; both are excluded by
+`.gitignore`. Use the database URL shown by the Firebase console.
+
+Enable telemetry on the integrated launcher with:
+
+```bash
+bash run_demo.sh --buzzer-active high --firebase-sync
+```
+
+The collector writes a durable local SQLite outbox first. A background worker
+uploads each row without blocking sensor acquisition or local fusion. Failed
+uploads remain queued and retry when connectivity returns. Firebase stores:
+
+- `devices/{device_id}/latest`: most recent sensor, AI and fusion row.
+- `devices/{device_id}/readings/{record_key}`: historical telemetry.
+- `devices/{device_id}/events/{record_key}`: state-change events only.
+
+The default device ID is `raspberry-pi-5`; override it with
+`SMARTFIRE_DEVICE_ID` in `.env`. The web dashboard is not part of this
+phase yet. Do not enable public database writes; the future dashboard should
+use read-only access with an appropriate authentication/rules setup.
