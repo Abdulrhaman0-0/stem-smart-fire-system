@@ -214,8 +214,9 @@ The relay output is BCM27 (physical pin 13). The new `pump_relay.py`
 controller is disabled by default and does not open the GPIO unless explicitly
 enabled. When enabled, it requests pump ON only for the fused `FIRE` state;
 `NORMAL`, `WARNING`, `FAULT`, `WARMUP`, unknown states and shutdown all
-request OFF. The relay trigger polarity is a mandatory explicit setting:
-never guess active-HIGH versus active-LOW.
+request OFF. The relay input was confirmed by the team as active-HIGH: BCM27 at about
+3.0–3.3V activates the relay; LOW (0V) deactivates it. The software therefore
+uses `active_high=True` when launched with `--pump-relay-active high`.
 
 Hardware-free tests:
 
@@ -224,11 +225,15 @@ Hardware-free tests:
 ```
 
 The integrated launcher passes its extra arguments to `collect_sensors.py`.
-Keep the pump disabled until the relay module polarity has been verified from
-the isolated relay test. After verification, add both `--enable-pump` and
-`--pump-relay-active high` or `--pump-relay-active low`, matching the
-measured trigger polarity. Never select a polarity by guesswork. This enables
-the pump output only for a fused FIRE decision. Do not test with an actual
+The relay polarity has been reported as active-HIGH by the team. After
+confirming the Pi-side wiring and the relay's OFF behavior during boot, use:
+
+```bash
+bash run_demo.sh --enable-pump --pump-relay-active high
+```
+
+This enables the pump output only for a fused FIRE decision. The standard
+launcher remains pump-disabled unless these flags are supplied. Do not test with an actual
 fire or combustible gas. This is a supervised school demonstration, not a
 certified fire alarm or automatic suppression system.
 
