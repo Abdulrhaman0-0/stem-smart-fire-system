@@ -109,6 +109,8 @@ class FirebaseSync:
         credential_value = os.environ.get("FIREBASE_CREDENTIALS", "").strip()
         self.device_id = os.environ.get("SMARTFIRE_DEVICE_ID", "raspberry-pi-5").strip()
         self.device_id = re.sub(r"[^A-Za-z0-9_-]", "_", self.device_id)
+        if not self.device_id:
+            self.device_id = "raspberry-pi-5"
         if not database_url or not credential_value:
             raise RuntimeError(
                 "Firebase is not configured. Set FIREBASE_DATABASE_URL and "
@@ -247,12 +249,18 @@ class FirebaseSync:
     def __exit__(self, *exc):
         self._stop.set()
         self._wake.set()
+        worker_stopped = True
         if self._worker is not None:
             self._worker.join(timeout=2.0)
+            worker_stopped = not self._worker.is_alive()
+            if not worker_stopped:
+                logging.warning(
+                    "Firebase uploader is still blocked; pending rows remain on disk."
+                )
         if self._main_db is not None:
             self._main_db.close()
             self._main_db = None
-        if self._app is not None and self._firebase_admin is not None:
+        if worker_stopped and self._app is not None and self._firebase_admin is not None:
             try:
                 self._firebase_admin.delete_app(self._app)
             except Exception:
