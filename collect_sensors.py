@@ -148,6 +148,8 @@ def main():
                    help="Required verified relay trigger polarity when --enable-pump is used")
     p.add_argument("--firebase-sync", action="store_true",
                    help="Queue telemetry to Firebase Realtime Database in the background")
+    p.add_argument("--telegram-alerts", action="store_true",
+                   help="Send deduplicated state-change alerts through Telegram")
     args = p.parse_args()
     if args.indicators and not args.fusion:
         p.error("--indicators requires --fusion")
@@ -161,6 +163,8 @@ def main():
         p.error("--pump-relay-active requires --enable-pump")
     if args.firebase_sync and not args.fusion:
         p.error("--firebase-sync requires --fusion")
+    if args.telegram_alerts and not args.fusion:
+        p.error("--telegram-alerts requires --fusion")
     if args.fusion and not args.sensor_ai_adaptive:
         p.error("--fusion requires --sensor-ai-adaptive")
     if sum((args.sensor_ai, args.sensor_ai_v2, args.sensor_ai_adaptive)) > 1:
@@ -237,6 +241,12 @@ def main():
             cloud_sync = stack.enter_context(FirebaseSync())
             print(f"Firebase sync enabled for device {cloud_sync.device_id}; "
                   "uploads run in the background with a local retry outbox.", flush=True)
+        telegram_alerts = None
+        if args.telegram_alerts:
+            from telegram_alerts import TelegramAlerts
+            telegram_alerts = stack.enter_context(TelegramAlerts())
+            print(f"Telegram alerts enabled for device {telegram_alerts.device_id}; "
+                  "state changes are queued in the background.", flush=True)
         pump_relay = None
         if args.enable_pump:
             from pump_relay import PumpRelay
@@ -269,6 +279,11 @@ def main():
                     cloud_sync.publish(row)
                 except Exception as exc:
                     print(f"Firebase local queue error: {type(exc).__name__}", flush=True)
+            if telegram_alerts is not None:
+                try:
+                    telegram_alerts.publish(row)
+                except Exception as exc:
+                    print(f"Telegram local queue error: {type(exc).__name__}", flush=True)
             writer.writerow(row)
             handle.flush()
             print(f"#{index} T={row.get('temperature_c', 'NA')} C "
