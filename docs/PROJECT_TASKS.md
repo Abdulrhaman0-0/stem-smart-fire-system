@@ -19,7 +19,7 @@ Baseline: Stable Prototype V1 (2026-12-12)
 |---|---|---|---|
 | SW-01 | Pump/relay software integration | Code implemented; polarity and Pi validation pending | Relay is OFF by default; only fused FIRE requests ON; explicit polarity required; OFF on shutdown; unit tests pass; then supervised hardware test. |
 | SW-02 | Firebase Realtime Database | Code implemented; project credentials and Pi validation pending | Secure service-account setup outside Git; latest status, telemetry history and state-change events; durable local outbox; no cloud dependency in local decisions. |
-| SW-03 | Web dashboard | Planned | English responsive dashboard; live sensor values, system state, charts and alert history; Firebase client uses restricted database rules. |
+| SW-03 | Web dashboard | Static dashboard implemented; Firebase config/deployment pending | English responsive dashboard; live sensor values, system state, charts and alert history; Firebase client uses restricted database rules. |
 | SW-04 | Telegram notifications | Planned | Bot sends state-change alerts for WARNING/FIRE and recovery to NORMAL; deduplication and rate limiting; secrets stored locally. |
 | SW-05 | Reliability and startup | Planned | Single launcher/service, graceful shutdown, offline operation, cloud retry and recovery after reboot/network loss. |
 | SW-06 | End-to-end verification | Planned | Normal, warning, fire-demo, sensor fault, camera loss, internet loss/recovery, pump OFF on shutdown; record evidence and limitations. |
