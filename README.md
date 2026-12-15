@@ -267,3 +267,37 @@ The default device ID is `raspberry-pi-5`; override it with
 `SMARTFIRE_DEVICE_ID` in `.env`. The web dashboard is not part of this
 phase yet. Do not enable public database writes; the future dashboard should
 use read-only access with an appropriate authentication/rules setup.
+
+
+## Phase 8: Telegram state-change alerts
+
+The optional Telegram sender watches fused state transitions. It sends
+notifications for WARNING, FIRE and FAULT, and a recovery message when the
+system returns to NORMAL after an alert. Repeated samples in the same state
+do not generate repeated messages. Messages are stored in a local SQLite
+outbox and sent by a background thread; a network/API failure does not stop
+sensor acquisition or local outputs.
+
+Create a bot with Telegram's BotFather, start a conversation with it, and
+place the bot token and destination chat ID in the local `.env` file:
+
+```dotenv
+TELEGRAM_BOT_TOKEN=your_bot_token
+TELEGRAM_CHAT_ID=your_chat_id
+```
+
+Do not paste the token into GitHub or commit `.env`. Enable alerts on the
+integrated launcher with:
+
+```bash
+bash run_demo.sh --buzzer-active high --telegram-alerts
+```
+
+Hardware-free transition tests:
+
+```bash
+.venv/bin/python -m unittest tests.test_telegram_alerts -v
+```
+
+Telegram alerts are advisory. They are not a replacement for local indicators
+or direct observation of the prototype.
