@@ -141,12 +141,13 @@
     $("device-id").textContent = cfg.deviceId || "raspberry-pi-5";
     initCharts();
     try {
-      firebase.initializeApp(cfg);
+      const { deviceId: configuredDeviceId, ...firebaseOptions } = cfg;
+      firebase.initializeApp(firebaseOptions);
       firebaseDb = firebase.database();
       firebase.auth().signInAnonymously().then(() => {
         $("connection").textContent = "Connected";
         $("connection").className = "connection online";
-        const deviceId = cfg.deviceId || "raspberry-pi-5";
+        const deviceId = configuredDeviceId || "raspberry-pi-5";
         firebaseDb.ref(".info/connected").on("value", (snapshot) => {
           const online = snapshot.val() === true;
           $("connection").textContent = online ? "Live connection" : "Reconnecting";
