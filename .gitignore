@@ -10,3 +10,9 @@ data/*.csv
 .vision-venv/
 models/*.onnx
 data/vision_status.json*
+
+# Firebase credentials and local cloud retry queue
+secrets/
+*-service-account*.json
+serviceAccountKey*.json
+data/cloud_outbox.sqlite3*
