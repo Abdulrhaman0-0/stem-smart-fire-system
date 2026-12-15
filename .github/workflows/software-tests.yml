@@ -21,4 +21,4 @@ jobs:
           python -m py_compile collect_sensors.py cloud_sync.py pump_relay.py telegram_alerts.py
       - name: Run hardware-free tests
         run: |
-          python -m unittest tests.test_pump_relay tests.test_cloud_sync tests.test_telegram_alerts -v
+          python -m unittest tests.test_fusion tests.test_indicators tests.test_pump_relay tests.test_cloud_sync tests.test_telegram_alerts -v
