@@ -17,3 +17,4 @@ secrets/
 serviceAccountKey*.json
 data/cloud_outbox.sqlite3*
 web/firebase-config.js
+data/telegram_outbox.sqlite3*
