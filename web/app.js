@@ -4,6 +4,9 @@
   const fmt = (value, digits = 1) =>
     value === null || value === undefined || !Number.isFinite(Number(value))
       ? "—" : Number(value).toFixed(digits);
+  const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[char]));
   const prettyTime = (value) => {
     if (!value) return "—";
     const date = new Date(value);
@@ -118,11 +121,12 @@
     }
     target.innerHTML = events.map((event) => {
       const state = String(event.state || "UNKNOWN").toUpperCase();
-      const title = state === "NORMAL" ? "System recovered to NORMAL" : "System entered " + state;
-      return '<div class="event-row"><span class="event-dot ' + state + '"></span>' +
-        '<div><div class="event-title">' + title + '</div><div class="event-reason">' +
-        (event.reason || "State change") + '</div></div><time class="event-time">' +
-        prettyTime(event.timestamp_utc) + '</time></div>';
+      const safeState = ["NORMAL", "WARNING", "FIRE", "FAULT"].includes(state) ? state : "UNKNOWN";
+      const title = safeState === "NORMAL" ? "System recovered to NORMAL" : "System entered " + safeState;
+      return '<div class="event-row"><span class="event-dot ' + safeState + '"></span>' +
+        '<div><div class="event-title">' + escapeHtml(title) + '</div><div class="event-reason">' +
+        escapeHtml(event.reason || "State change") + '</div></div><time class="event-time">' +
+        escapeHtml(prettyTime(event.timestamp_utc)) + '</time></div>';
     }).join("");
   }
 
