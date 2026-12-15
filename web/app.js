@@ -1,4 +1,4 @@
-/* Firebase web configuration is supplied by the local, ignored firebase-config.js file. */
+/* Firebase web configuration is supplied by the public firebase-public-config.js file. */
 (() => {
   const $ = (id) => document.getElementById(id);
   const fmt = (value, digits = 1) =>
@@ -121,7 +121,7 @@
     }
     target.innerHTML = events.map((event) => {
       const state = String(event.state || "UNKNOWN").toUpperCase();
-      const safeState = ["NORMAL", "WARNING", "FIRE", "FAULT"].includes(state) ? state : "UNKNOWN";
+      const safeState = ["NORMAL", "WARNING", "FIRE", "FAULT", "WARMUP"].includes(state) ? state : "UNKNOWN";
       const title = safeState === "NORMAL" ? "System recovered to NORMAL" : "System entered " + safeState;
       return '<div class="event-row"><span class="event-dot ' + safeState + '"></span>' +
         '<div><div class="event-title">' + escapeHtml(title) + '</div><div class="event-reason">' +
@@ -133,7 +133,7 @@
   function start() {
     const cfg = window.smartFireFirebaseConfig;
     if (!cfg || !cfg.apiKey || !cfg.databaseURL || !cfg.projectId) {
-      showToast("Add your Firebase web settings to web/firebase-config.js.");
+      showToast("Add your Firebase web settings to web/firebase-public-config.js.");
       $("connection").textContent = "Setup required";
       $("connection").className = "connection offline";
       return;
@@ -144,30 +144,35 @@
       const { deviceId: configuredDeviceId, ...firebaseOptions } = cfg;
       firebase.initializeApp(firebaseOptions);
       firebaseDb = firebase.database();
-      firebase.auth().signInAnonymously().then(() => {
-        $("connection").textContent = "Connected";
-        $("connection").className = "connection online";
-        const deviceId = configuredDeviceId || "raspberry-pi-5";
-        firebaseDb.ref(".info/connected").on("value", (snapshot) => {
-          const online = snapshot.val() === true;
-          $("connection").textContent = online ? "Live connection" : "Reconnecting";
-          $("connection").className = "connection " + (online ? "online" : "offline");
-        });
-        firebaseDb.ref("devices/" + deviceId + "/latest").on("value", (snapshot) => {
-          const row = snapshot.val();
-          if (row) renderLatest(row);
-        }, (error) => showToast("Latest telemetry: " + error.message));
-        firebaseDb.ref("devices/" + deviceId + "/readings").limitToLast(120).on("value", (snapshot) => {
-          renderReadings(snapshot.val());
-        }, (error) => showToast("History: " + error.message));
-        firebaseDb.ref("devices/" + deviceId + "/events").limitToLast(20).on("value", (snapshot) => {
-          renderEvents(snapshot.val());
-        }, (error) => showToast("Events: " + error.message));
-      }).catch((error) => {
-        $("connection").textContent = "Authentication error";
-        $("connection").className = "connection offline";
-        showToast(error.message);
-      });
+      const deviceId = configuredDeviceId || "raspberry-pi-5";
+      let connected = false, latestRow = null, readFailed = false, serverOffset = 0;
+      function refreshStatus() {
+        const age = Date.now() + serverOffset - Date.parse(latestRow?.timestamp_utc || "");
+        const fresh = connected && !readFailed && Number.isFinite(age) && age >= -5000 && age <= 15000;
+        $("connection").textContent = readFailed ? "Read error" : !connected ? "Reconnecting" : fresh ? "Live telemetry" : "Device offline / stale";
+        $("connection").className = "connection " + (fresh ? "online" : "offline");
+        if (latestRow) {
+          $("system-state").textContent = (fresh ? "" : "STALE — ") + (latestRow.fusion_state || "UNKNOWN");
+          $("system-state").className = fresh ? "state-" + String(latestRow.fusion_state || "fault").toLowerCase() : "state-fault";
+          $("state-reason").textContent = fresh ? (latestRow.fusion_reason || "No decision reason reported.") : "Last reported state only. Fresh device telemetry unavailable.";
+        }
+      }
+      firebaseDb.ref(".info/serverTimeOffset").on("value", s => { serverOffset = Number(s.val()) || 0; refreshStatus(); });
+      firebaseDb.ref(".info/connected").on("value", s => { connected = s.val() === true; refreshStatus(); });
+      firebaseDb.ref("devices/" + deviceId + "/latest").on("value", s => {
+        latestRow = s.val();
+        readFailed = false;
+        if (latestRow) renderLatest(latestRow);
+        else {
+          $("system-state").textContent = "WAITING FOR DATA";
+          $("system-state").className = "state-fault";
+          $("state-reason").textContent = "No telemetry received.";
+        }
+        refreshStatus();
+      }, error => { readFailed = true; refreshStatus(); showToast("Latest telemetry: " + error.message); });
+      firebaseDb.ref("devices/" + deviceId + "/readings").limitToLast(120).on("value", s => renderReadings(s.val()), error => showToast("History: " + error.message));
+      firebaseDb.ref("devices/" + deviceId + "/events").limitToLast(20).on("value", s => renderEvents(s.val()), error => showToast("Events: " + error.message));
+      window.setInterval(refreshStatus, 1000);
     } catch (error) {
       $("connection").textContent = "Configuration error";
       $("connection").className = "connection offline";
