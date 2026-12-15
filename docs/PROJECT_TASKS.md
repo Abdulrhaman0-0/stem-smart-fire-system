@@ -17,7 +17,7 @@ Baseline: Stable Prototype V1 (2026-12-12)
 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
-| SW-01 | Pump/relay software integration | Code implemented; polarity and Pi validation pending | Relay is OFF by default; only fused FIRE requests ON; explicit polarity required; OFF on shutdown; unit tests pass; then supervised hardware test. |
+| SW-01 | Pump/relay software integration | Active-HIGH polarity confirmed; Pi hardware validation pending | Relay is OFF by default; only fused FIRE requests ON; explicit polarity required; OFF on shutdown; unit tests pass; then supervised hardware test. |
 | SW-02 | Firebase Realtime Database | Code implemented; project credentials and Pi validation pending | Secure service-account setup outside Git; latest status, telemetry history and state-change events; durable local outbox; no cloud dependency in local decisions. |
 | SW-03 | Web dashboard | Static dashboard implemented; Firebase config/deployment pending | English responsive dashboard; live sensor values, system state, charts and alert history; Firebase client uses restricted database rules. |
 | SW-04 | Telegram notifications | Code implemented; bot credentials and Pi validation pending | Bot sends state-change alerts for WARNING/FIRE and recovery to NORMAL; deduplication and persistent retry queue; secrets stored locally. |
@@ -30,6 +30,6 @@ Baseline: Stable Prototype V1 (2026-12-12)
 2. Internet/Firebase/Telegram failures must never stop sensor acquisition or local indicators.
 3. Pump relay is a supervised demonstration output, not a real fire-suppression safety controller.
 4. Pump stays OFF for NORMAL, WARNING, FAULT and WARMUP. It may turn ON only for fused FIRE.
-5. Relay trigger polarity must be explicitly verified before enabling the pump. Never guess HIGH/LOW.
+5. Relay input is confirmed active-HIGH by the team (about 3.0–3.3V ON, 0V OFF); verify boot/shutdown behavior on the Pi before pump operation.
 6. Do not commit service-account JSON, bot tokens, database secrets, .env, local CSVs or runtime status files.
 7. Preserve the accepted AI parameters and existing working GPIO wiring.
